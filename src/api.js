@@ -16,6 +16,14 @@
     if (!r.ok) throw new ApiError(r.status, j.error || 'http', j.message || ('HTTP ' + r.status));
     return j;
   }
+  // Bild über die API holen (mit Zugang) und als Objekt-URL zurückgeben
+  async function image(id) {
+    let r;
+    try { r = await fetch(base() + '/api/images/' + encodeURIComponent(id), { headers: token ? { Authorization: 'Bearer ' + token } : {} }); }
+    catch (e) { throw new ApiError(0, 'network', 'Server nicht erreichbar (' + e.message + ')'); }
+    if (!r.ok) throw new ApiError(r.status, 'http', 'Bild nicht verfügbar (HTTP ' + r.status + ')');
+    return URL.createObjectURL(await r.blob());
+  }
   root.GB26API = {
     ApiError, setToken, get token() { return token; },
     me: () => call('GET', '/api/me'),
@@ -28,7 +36,9 @@
     addDoc: o => call('POST', '/api/docs', o),
     deleteDoc: id => call('DELETE', '/api/docs/' + id),
     texts: () => call('GET', '/api/texts'),
-    saveTexts: (content, base) => call('PUT', '/api/texts', { content, base: base || null }),
+    saveTexts: (content, base, summary) => call('PUT', '/api/texts', { content, base: base || null, summary: summary || '' }),
+    images: () => call('GET', '/api/images').then(j => j.images),
+    image,
     admin: {
       participants: () => call('GET', '/api/admin/participants').then(j => j.participants),
       addParticipant: o => call('POST', '/api/admin/participants', o),
@@ -39,7 +49,11 @@
       named: () => call('GET', '/api/admin/named').then(j => j.items),
       anon: () => call('GET', '/api/admin/anon').then(j => j.items),
       settings: () => call('GET', '/api/admin/settings'),
-      setDeadline: d => call('PUT', '/api/admin/settings', { deadline: d })
+      setDeadline: d => call('PUT', '/api/admin/settings', { deadline: d }),
+      events: before => call('GET', '/api/admin/events' + (before ? '?before=' + before : '')),
+      addImage: o => call('POST', '/api/admin/images', o),
+      patchImage: (id, o) => call('PATCH', '/api/admin/images/' + encodeURIComponent(id), o),
+      deleteImage: id => call('DELETE', '/api/admin/images/' + encodeURIComponent(id))
     }
   };
 })(window);

@@ -2,13 +2,16 @@
 // Zugang nur mit persönlichem Link: zufälliges Token, in D1 nur als SHA-256 gespeichert.
 // Anonymität: Einträge in «anon» werden ohne Personenkennung, ohne Zeitstempel und ohne IP gespeichert; der Worker
 // schreibt keine Anfragedaten in Logs (Observability in wrangler.toml ausgeschaltet). Anonyme Einträge gibt die API
-// erst nach der Frist heraus, auch an den Admin.
+// erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
+// öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.1.3';
+const VERSION = '0.2.0';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 const MAX_DATA = 64 * 1024;
 const MAX_CONTENT = 256 * 1024;
+const MAX_IMAGE_B64 = 1400 * 1024;   // Bild als Base64 (D1-Zeile höchstens 2 MB)
+const VISIT_GAP_MS = 30 * 60 * 1000;   // Seitenaufrufe derselben Person höchstens alle 30 Minuten protokollieren
 
 class HttpError extends Error { constructor(status, code, message) { super(message || code); this.status = status; this.code = code; } }
 const bad = (code, msg) => new HttpError(400, code, msg);
@@ -30,7 +33,7 @@ export default {
 
 function corsHeaders(env, origin) {
   const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
-  const h = { 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
+  const h = { 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Upload-Key', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
   if (allowed.includes(origin)) h['Access-Control-Allow-Origin'] = origin;
   return h;
 }
@@ -77,6 +80,46 @@ async function setting(env, k) { const r = await env.DB.prepare('SELECT v FROM s
 async function isOpen(env) { const d = await setting(env, 'deadline'); return !d || Date.now() <= Date.parse(d); }
 async function requireOpen(env) { if (!(await isOpen(env))) throw new HttpError(409, 'closed', 'Die Frist für die Hausaufgabe ist abgelaufen'); }
 
+// ---------- Protokoll ----------
+// kind: 'teilnahme' (Aktivität einer Person) oder 'system' (Änderungen durch Admin und Redaktion)
+async function logEvent(env, kind, p, txt) {
+  await env.DB.prepare('INSERT INTO events (at, kind, pid, name, text) VALUES (?, ?, ?, ?, ?)')
+    .bind(new Date().toISOString(), kind, p ? p.id : null, p ? p.name : '', String(txt).slice(0, 500)).run();
+}
+async function seen(env, me) {
+  const now = new Date().toISOString();
+  const s = await env.DB.prepare('SELECT first, logged FROM seen WHERE participant_id = ?').bind(me.id).first();
+  let log = null;
+  if (!s) log = 'Link erstmals geöffnet';
+  else if (Date.now() - Date.parse(s.logged) > VISIT_GAP_MS) log = 'Seite geöffnet';
+  await env.DB.prepare('INSERT INTO seen (participant_id, first, last, logged) VALUES (?, ?, ?, ?) ON CONFLICT(participant_id) DO UPDATE SET last = excluded.last, logged = CASE WHEN ? THEN excluded.logged ELSE seen.logged END')
+    .bind(me.id, now, now, now, log ? 1 : 0).run();
+  if (log && me.is_admin !== 1) await logEvent(env, 'teilnahme', me, log);
+}
+
+// ---------- Bilder (nur mit gültigem Link abrufbar) ----------
+function b64bytes(s) { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
+async function uploader(req, env) {
+  // Admin, oder einmaliger Upload-Schlüssel (nur SHA-256 in settings «upload_hash»)
+  const k = req.headers.get('X-Upload-Key');
+  if (k) {
+    const h = await setting(env, 'upload_hash');
+    if (h && h === await sha256(k)) return { id: null, name: 'Upload', is_admin: 1 };
+    throw new HttpError(401, 'auth', 'Upload-Schlüssel ungültig');
+  }
+  return admin(req, env);
+}
+async function addImage(env, b) {
+  const d = String(b.data || '').replace(/^data:[^,]*,/, '');
+  if (!d || !/^[A-Za-z0-9+/=]+$/.test(d)) throw bad('image', 'Bilddaten fehlen');
+  if (d.length > MAX_IMAGE_B64) throw bad('image', 'Bild zu gross');
+  const mime = ['image/jpeg', 'image/png', 'image/webp'].includes(b.mime) ? b.mime : 'image/jpeg';
+  const id = b.id && /^[A-Za-z0-9_-]{3,40}$/.test(b.id) ? b.id : newId();
+  await env.DB.prepare('INSERT INTO images (id, sort, cap, mime, data, created) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET cap = excluded.cap, mime = excluded.mime, data = excluded.data, created = excluded.created')
+    .bind(id, Number(b.sort) || 0, text(b.cap, 200, 'Bildlegende'), mime, d, new Date().toISOString()).run();
+  return id;
+}
+
 async function addDoc(env, b) {
   const title = text(b.title, 200, 'Titel'); if (!title) throw bad('title', 'Titel fehlt');
   const u = text(b.url, 1000, 'Link'); if (u && !/^https:\/\//.test(u)) throw bad('url', 'Link muss mit https:// beginnen');
@@ -98,6 +141,7 @@ async function route(req, env, url) {
   // ----- Teilnehmende -----
   if (p === '/api/me' && M === 'GET') {
     const me = await who(req, env);
+    await seen(env, me);
     const named = {};
     const rows = await env.DB.prepare('SELECT part, data, updated FROM named WHERE participant_id = ?').bind(me.id).all();
     for (const r of rows.results) named[r.part] = { data: JSON.parse(r.data), updated: r.updated };
@@ -113,6 +157,7 @@ async function route(req, env, url) {
       const d = data((await body(req)).data);
       await env.DB.prepare('INSERT INTO named (participant_id, part, data, updated) VALUES (?, ?, ?, ?) ON CONFLICT(participant_id, part) DO UPDATE SET data = excluded.data, updated = excluded.updated')
         .bind(me.id, part, d, today()).run();
+      await logEvent(env, 'teilnahme', me, `Teil ${part} mit Namen gespeichert`);
       return json({ ok: true, updated: today() });
     }
     if (M === 'DELETE') { await env.DB.prepare('DELETE FROM named WHERE participant_id = ? AND part = ?').bind(me.id, part).run(); return json({ ok: true }); }
@@ -132,12 +177,14 @@ async function route(req, env, url) {
     const d = data((await body(req)).data);
     await env.DB.prepare('INSERT INTO confidential (participant_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(participant_id) DO UPDATE SET data = excluded.data, updated = excluded.updated')
       .bind(me.id, d, today()).run();
+    await logEvent(env, 'teilnahme', me, 'Teil H gespeichert');
     return json({ ok: true, updated: today() });
   }
   if (p === '/api/done' && M === 'POST') {
     const me = await who(req, env);
     const b = await body(req);
     await env.DB.prepare('UPDATE participants SET done = ? WHERE id = ?').bind(b.done ? 1 : 0, me.id).run();
+    await logEvent(env, 'teilnahme', me, b.done ? 'Hausaufgabe als abgeschlossen gemeldet' : 'Abschlussmeldung zurückgenommen');
     return json({ ok: true, done: !!b.done });
   }
   if (p === '/api/texts' && M === 'GET') {
@@ -165,6 +212,8 @@ async function route(req, env, url) {
       v == null ? env.DB.prepare("DELETE FROM settings WHERE k = 'content'") : env.DB.prepare(up).bind('content', v),
       env.DB.prepare(up).bind('content_meta', JSON.stringify(meta))
     ]);
+    const was = v == null ? 'alle Texte auf Standard gesetzt' : 'Texte gespeichert' + (b.summary ? ': ' + text(b.summary, 300, 'Zusammenfassung') : '');
+    await logEvent(env, 'system', me, was);
     return json({ ok: true, meta });
   }
   if (p === '/api/docs' && M === 'GET') {
@@ -173,12 +222,38 @@ async function route(req, env, url) {
     return json({ ok: true, docs: r.results });
   }
   // Unterlagen im gemeinsamen Bereich: Admin und Redaktion
-  if (p === '/api/docs' && M === 'POST') { await editor(req, env); return json({ ok: true, id: await addDoc(env, await body(req)) }); }
-  if (seg[1] === 'docs' && seg.length === 3 && M === 'DELETE') { await editor(req, env); await env.DB.prepare('DELETE FROM docs WHERE id = ?').bind(seg[2]).run(); return json({ ok: true }); }
+  if (p === '/api/docs' && M === 'POST') {
+    const me = await editor(req, env); const b = await body(req); const id = await addDoc(env, b);
+    await logEvent(env, 'system', me, `Unterlage «${text(b.title, 200, 'Titel')}» hinzugefügt`);
+    return json({ ok: true, id });
+  }
+  if (seg[1] === 'docs' && seg.length === 3 && M === 'DELETE') {
+    const me = await editor(req, env);
+    const d = await env.DB.prepare('SELECT title FROM docs WHERE id = ?').bind(seg[2]).first();
+    await env.DB.prepare('DELETE FROM docs WHERE id = ?').bind(seg[2]).run();
+    if (d) await logEvent(env, 'system', me, `Unterlage «${d.title}» entfernt`);
+    return json({ ok: true });
+  }
+  if (p === '/api/images' && M === 'GET') {
+    await who(req, env);
+    const r = await env.DB.prepare('SELECT id, cap, created FROM images ORDER BY sort, id').all();
+    return json({ ok: true, images: r.results.map(x => ({ id: x.id, cap: x.cap, v: x.created })) });
+  }
+  if (seg[1] === 'images' && seg.length === 3 && M === 'GET') {
+    await who(req, env);
+    const r = await env.DB.prepare('SELECT mime, data FROM images WHERE id = ?').bind(seg[2]).first();
+    if (!r) throw new HttpError(404, 'notfound', 'Bild nicht gefunden');
+    return new Response(b64bytes(r.data), { headers: { 'Content-Type': r.mime, 'Cache-Control': 'private, max-age=604800' } });
+  }
+  if (p === '/api/admin/images' && M === 'POST') {
+    const me = await uploader(req, env); const b = await body(req); const id = await addImage(env, b);
+    if (me.id) await logEvent(env, 'system', me, `Bild hinzugefügt${b.cap ? ' («' + text(b.cap, 200, 'Bildlegende') + '»)' : ''}`);   // Upload mit Schlüssel: kein Eintrag je Bild
+    return json({ ok: true, id });
+  }
 
   // ----- Admin -----
   if (seg[1] === 'admin') {
-    await admin(req, env);
+    const A = await admin(req, env);
     const sub = seg.slice(2);
     if (sub[0] === 'participants') {
       if (sub.length === 1 && M === 'GET') {
@@ -187,7 +262,9 @@ async function route(req, env, url) {
         const conf = await env.DB.prepare('SELECT participant_id FROM confidential').all();
         const np = {}; for (const x of parts.results) (np[x.participant_id] = np[x.participant_id] || []).push(x.part);
         const cf = new Set(conf.results.map(x => x.participant_id));
-        return json({ ok: true, participants: r.results.map(x => ({ ...x, is_admin: x.is_admin === 1, rolle: ROLE[x.is_admin] || 'teilnehmer', done: !!x.done, named_parts: (np[x.id] || []).sort(), confidential: cf.has(x.id) })) });
+        const sn = {}; for (const x of (await env.DB.prepare('SELECT participant_id, first, last FROM seen').all()).results) sn[x.participant_id] = x;
+        return json({ ok: true, participants: r.results.map(x => ({ ...x, is_admin: x.is_admin === 1, rolle: ROLE[x.is_admin] || 'teilnehmer', done: !!x.done, named_parts: (np[x.id] || []).sort(), confidential: cf.has(x.id),
+          first_seen: sn[x.id] ? sn[x.id].first : null, last_seen: sn[x.id] ? sn[x.id].last : null })) });
       }
       if (sub.length === 1 && M === 'POST') {
         const b = await body(req);
@@ -195,6 +272,7 @@ async function route(req, env, url) {
         const id = newId();
         await env.DB.prepare('INSERT INTO participants (id, name, funktion, team, sort) VALUES (?, ?, ?, ?, ?)')
           .bind(id, name, text(b.funktion, 200, 'Funktion'), text(b.team, 100, 'Team'), Number(b.sort) || 0).run();
+        await logEvent(env, 'system', A, `Person «${name}» hinzugefügt`);
         return json({ ok: true, id });
       }
       const id = sub[1];
@@ -206,6 +284,7 @@ async function route(req, env, url) {
           if (!['teilnehmer', 'redaktion'].includes(b.rolle)) throw bad('rolle', 'Rolle ungültig');
           if (cur.is_admin === 1) throw bad('rolle', 'Die Rolle des Admins lässt sich hier nicht ändern');
           await env.DB.prepare('UPDATE participants SET is_admin = ? WHERE id = ?').bind(b.rolle === 'redaktion' ? 2 : 0, id).run();
+          await logEvent(env, 'system', A, `${cur.name}: Redaktion ${b.rolle === 'redaktion' ? 'erteilt' : 'entzogen'}`);
         }
         await env.DB.prepare('UPDATE participants SET name = ?, funktion = ?, team = ?, sort = ? WHERE id = ?')
           .bind(b.name != null ? text(b.name, 120, 'Name') : cur.name, b.funktion != null ? text(b.funktion, 200, 'Funktion') : cur.funktion,
@@ -216,10 +295,14 @@ async function route(req, env, url) {
         const t = newToken();
         const r = await env.DB.prepare("UPDATE participants SET token_hash = ?, link_state = 'aktiv' WHERE id = ?").bind(await sha256(t), id).run();
         if (!r.meta.changes) throw new HttpError(404, 'notfound', 'Person nicht gefunden');
+        const n = await env.DB.prepare('SELECT name FROM participants WHERE id = ?').bind(id).first();
+        await logEvent(env, 'system', A, `Link für ${n ? n.name : id} erstellt`);
         return json({ ok: true, token: t });
       }
       if (sub.length === 3 && sub[2] === 'revoke' && M === 'POST') {
         await env.DB.prepare("UPDATE participants SET token_hash = NULL, link_state = 'widerrufen' WHERE id = ?").bind(id).run();
+        const n = await env.DB.prepare('SELECT name FROM participants WHERE id = ?').bind(id).first();
+        await logEvent(env, 'system', A, `Link von ${n ? n.name : id} widerrufen`);
         return json({ ok: true });
       }
     }
@@ -240,12 +323,37 @@ async function route(req, env, url) {
       if (sub.length === 1 && M === 'POST') return json({ ok: true, id: await addDoc(env, await body(req)) });
       if (sub.length === 2 && M === 'DELETE') { await env.DB.prepare('DELETE FROM docs WHERE id = ?').bind(sub[1]).run(); return json({ ok: true }); }
     }
+    if (sub[0] === 'images' && sub.length === 2) {
+      const cur = await env.DB.prepare('SELECT id, cap FROM images WHERE id = ?').bind(sub[1]).first();
+      if (!cur) throw new HttpError(404, 'notfound', 'Bild nicht gefunden');
+      if (M === 'PATCH') {
+        const b = await body(req);
+        const cap = b.cap != null ? text(b.cap, 200, 'Bildlegende') : cur.cap;
+        await env.DB.prepare('UPDATE images SET cap = ? WHERE id = ?').bind(cap, cur.id).run();
+        await logEvent(env, 'system', A, `Bildlegende geändert: «${cap || '(leer)'}»`);
+        return json({ ok: true });
+      }
+      if (M === 'DELETE') {
+        await env.DB.prepare('DELETE FROM images WHERE id = ?').bind(cur.id).run();
+        await logEvent(env, 'system', A, `Bild entfernt${cur.cap ? ' («' + cur.cap + '»)' : ''}`);
+        return json({ ok: true });
+      }
+    }
+    if (sub[0] === 'events' && M === 'GET') {
+      const before = Number(url.searchParams.get('before')) || 0;
+      const limit = Math.min(500, Number(url.searchParams.get('limit')) || 300);
+      const r = before
+        ? await env.DB.prepare('SELECT id, at, kind, pid, name, text FROM events WHERE id < ? ORDER BY id DESC LIMIT ?').bind(before, limit).all()
+        : await env.DB.prepare('SELECT id, at, kind, pid, name, text FROM events ORDER BY id DESC LIMIT ?').bind(limit).all();
+      return json({ ok: true, events: r.results, more: r.results.length === limit });
+    }
     if (sub[0] === 'settings') {
       if (M === 'GET') return json({ ok: true, deadline: await setting(env, 'deadline'), open: await isOpen(env) });
       if (M === 'PUT') {
         const b = await body(req);
         if (!b.deadline || isNaN(Date.parse(b.deadline))) throw bad('deadline', 'Frist ungültig');
         await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('deadline', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(new Date(b.deadline).toISOString()).run();
+        await logEvent(env, 'system', A, 'Frist geändert auf ' + zurich(new Date(b.deadline).toISOString()));
         return json({ ok: true });
       }
     }

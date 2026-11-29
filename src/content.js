@@ -10,9 +10,11 @@ window.GB26_DEFAULT = {
     start_frist: 'Hausaufgabe: 45–60 Minuten, bis {frist}. Entwürfe bleiben in diesem Browser gespeichert, bis du sie speicherst oder abschickst.',
     anon_titel: 'Mit Namen oder anonym',
     anon_regeln: 'Für jeden der Teile B–G wählst du, ob du ihn mit Namen oder anonym abgibst. Teil A gehört zu deiner Person, Teil H ist vertraulich und nur für Balthasar Wicki sichtbar.\nAnonyme Einträge werden ohne Name, ohne Kennung, ohne IP-Adresse und ohne Zeitstempel gespeichert und erst nach der Frist angezeigt – auch dem Admin.\nEin anonym abgeschickter Teil lässt sich nicht mehr ändern, weil dafür eine Verbindung zu dir nötig wäre. Teile mit Namen kannst du bis zur Frist ändern.\nBei anonymen Einträgen entscheidest du, ob deine Funktion angezeigt wird. Bei Funktionen mit wenigen Personen macht die Funktion dich erkennbar; auch Freitext kann Rückschlüsse erlauben.',
+    protokoll_hinweis: 'Für die Vorbereitung sieht Balthasar, wann Du die Seite geöffnet und Teile mit Namen gespeichert hast. Ob und wann Du einen Teil anonym abschickst, wird nicht festgehalten.',
     gemeinsam_ergebnisse: 'Die Auswertung der Hausaufgabe erscheint hier ab 15.12.2026; die Live-Ansicht für das stille Schreiben und die Punktevergabe am 18.12.2026.',
     gate_text: 'Bitte öffne den persönlichen Link aus deiner Einladung.',
     gate_hinweis: 'Zugang nur mit persönlicher Einladung. Den Link erhältst du von Balthasar Wicki per WhatsApp.',
+    erinnerung: 'Hallo {vorname}\n\nKurze Erinnerung an die Hausaufgabe für das Debriefing GB26 am 18.12. – bitte bis {frist} ausfüllen (45–60 Minuten). Den persönlichen Link findest Du in meiner ersten Nachricht.\n\nBalthasar',
     whatsapp: 'Hallo {vorname}\n\nFür das Debriefing GB26 am Freitag, 18.12.2026, 15:00–18:00 an der Uni Bern (auch über Zoom) bitte ich dich, bis 09.12. die Hausaufgabe auszufüllen (45–60 Minuten). Dein persönlicher Zugang:\n{link}\n\nDer Link ist nur für dich. Jeden Teil kannst du mit Namen oder anonym abgeben.\n\nBalthasar'
   },
 

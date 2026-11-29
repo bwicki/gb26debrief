@@ -77,9 +77,8 @@
   }
   const whenText = iso => new Date(iso).toLocaleString('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-  // ---------- Meldungen: bleiben stehen, kopierbar ----------
+  // ---------- Meldungen: bleiben stehen, kopierbar; stehen in der Seite (bei Teilen über den Knöpfen) ----------
   const msgs = el('div', { id: 'msgs', 'aria-live': 'polite' });
-  document.body.append(msgs);
   function msg(text, kind) {
     const t = new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
     const box = el('div', { class: 'msg ' + (kind || 'ok') },
@@ -87,7 +86,7 @@
       el('button', { class: 'ghost', title: 'Kopieren', onclick: () => navigator.clipboard && navigator.clipboard.writeText(text) }, '⧉'),
       el('button', { class: 'ghost', title: 'Schliessen', onclick: () => box.remove() }, '✕'));
     msgs.append(box);
-    while (msgs.children.length > 6) msgs.firstChild.remove();
+    while (msgs.children.length > 4) msgs.firstChild.remove();
   }
   const err = e => msg((e && e.message) || String(e), 'err');
 
@@ -95,6 +94,69 @@
   const PART_IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
   const ANON_OK = { B: 1, C: 1, D: 1, E: 1, F: 1, G: 1 };
   const P = id => ({ id, t: C.teile[id].t, d: C.teile[id].d, anon: !!ANON_OK[id] });
+
+  // ---------- Symbole A–H: Linie auf versetztem gelbem Feld (Zweiton); aktiver Teil rötlich ----------
+  const GLYPH = {
+    A: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><rect x="15.5" y="8.5" width="6" height="8" rx="1"/><path d="M17.5 11.5h2M17.5 14h2"/>',
+    B: '<circle cx="12" cy="7" r="3"/><circle cx="5" cy="9" r="2.3"/><circle cx="19" cy="9" r="2.3"/><path d="M7 20c0-2.8 2.2-5 5-5s5 2.2 5 5"/><path d="M1.5 18c0-2.2 1.6-4 3.5-4 .9 0 1.7.3 2.3.9"/><path d="M22.5 18c0-2.2-1.6-4-3.5-4-.9 0-1.7.3-2.3.9"/>',
+    C: '<path d="M2 15h20"/><circle cx="5.5" cy="15" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="18.5" cy="15" r="2"/><path d="M12 13V4l5 1.8L12 7.6"/>',
+    D: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+    E: '<path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3"/><path d="M3 3.5v4h4"/><path d="M12 7.5v4.5l3 2"/>',
+    F: '<path d="M3 5.5c2.5-1 5.5-1 9 1 3.5-2 6.5-2 9-1v13c-2.5-1-5.5-1-9 1-3.5-2-6.5-2-9-1z"/><path d="M12 6.5v13"/>',
+    G: '<circle cx="6.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="15.5" r="3.5"/><path d="M10 15.5h4"/><path d="M3.6 13.2L5.5 6h3l1 6.5"/><path d="M20.4 13.2L18.5 6h-3l-1 6.5"/>',
+    H: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/>'
+  };
+  function icon(p, size, active) {   // Glyphen sind feste Zeichenketten aus diesem Code
+    const s = el('span', { class: 'ico', 'aria-hidden': 'true' });
+    s.innerHTML = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24"><rect x="6" y="6" width="17" height="17" rx="5" fill="' + (active ? '#C00000' : '#FDDC97') + '" opacity="' + (active ? '.25' : '1') + '"/>' +
+      '<g fill="none" stroke="#231F20" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">' + GLYPH[p] + '</g></svg>';
+    return s;
+  }
+
+  // ---------- Polaroid: Zufallsbild, wechselt alle 2.5 Minuten mit Überblenden und neuem Winkel ----------
+  const POL = { list: [], cur: null, rot: 3, urls: new Map() };
+  const POL_MS = 150000;
+  const polCap = id => { const x = POL.list.find(i => i.id === id); return x ? x.cap || '' : ''; };
+  function polUrl(id) {
+    if (!POL.urls.has(id)) { const pr = API.image(id); pr.catch(() => POL.urls.delete(id)); POL.urls.set(id, pr); }
+    return POL.urls.get(id);
+  }
+  function polAngle(prev) { let a; do { a = (2 + Math.random() * 4) * (Math.random() < 0.5 ? -1 : 1); } while (Math.abs(a - prev) < 2.5); return Math.round(a * 10) / 10; }
+  function polPick() { const ids = POL.list.map(x => x.id).filter(x => x !== POL.cur); return ids.length ? ids[Math.floor(Math.random() * ids.length)] : POL.cur; }
+  function polStart() { if (POL.list.length && !POL.list.some(x => x.id === POL.cur)) { POL.cur = null; POL.cur = polPick(); POL.rot = polAngle(0); } if (!POL.list.length) POL.cur = null; }
+  function polaroid() {
+    if (!POL.cur) return null;
+    const id = POL.cur;
+    const a = el('img', { class: 'on', alt: polCap(id) || 'Bild vom GB26' }), b = el('img', { alt: '' });
+    polUrl(id).then(u => { if (POL.cur === id) a.src = u; }).catch(() => {});
+    return el('figure', { class: 'polaroid', id: 'polaroid', style: '--rot:' + POL.rot + 'deg' },
+      el('div', { class: 'ph' }, a, b),
+      el('figcaption', {}, el('span', { class: 'on', text: polCap(id) }), el('span')));
+  }
+  async function polNext() {
+    if (POL.list.length < 2) return;
+    const id = polPick();
+    let url; try { url = await polUrl(id); } catch (e) { return; }
+    await new Promise(r => { const im = new Image(); im.onload = im.onerror = r; im.src = url; });
+    POL.cur = id; POL.rot = polAngle(POL.rot);
+    const fig = document.getElementById('polaroid');
+    if (!fig) return;
+    const imgs = fig.querySelectorAll('.ph img'), caps = fig.querySelectorAll('figcaption span');
+    const fi = imgs[0].classList.contains('on') ? 0 : 1, bi = 1 - fi;
+    imgs[bi].src = url; imgs[bi].alt = polCap(id) || 'Bild vom GB26'; caps[bi].textContent = polCap(id);
+    requestAnimationFrame(() => {
+      imgs[bi].classList.add('on'); imgs[fi].classList.remove('on'); caps[bi].classList.add('on'); caps[fi].classList.remove('on');
+      fig.style.setProperty('--rot', POL.rot + 'deg');
+    });
+  }
+  setInterval(polNext, POL_MS);
+  // Seitenkopf: Symbol, Titel, Beschreibung, Polaroid (überlappt die Kästen darüber und darunter)
+  function titleRow(o) {
+    return el('div', { class: 'titlerow' + (o.cls ? ' ' + o.cls : '') },
+      o.icon || null,
+      el('div', { class: 'tt' }, el('h1', { text: o.title }), o.desc ? el('p', { class: 'note', text: o.desc }) : null, o.extra || null),
+      polaroid());
+  }
 
   function partStatus(id) {
     if (id === 'H') return S.confidential ? ['ok', 'gespeichert ' + dmy(S.confidential.updated)] : (LS.get(key('H', 'draft')) ? ['', 'Entwurf'] : ['', 'offen']);
@@ -116,25 +178,35 @@
   // ---------- Rahmen ----------
   function shell(active, ...content) {
     const nav = [['start', 'Start'], ['teil-A', 'Hausaufgabe'], ['gemeinsam', 'Gemeinsam']];
-    if (S.me.admin) nav.push(['admin', 'Admin']);
+    if (S.me.admin) nav.push(['admin', 'Admin'], ['protokoll', 'Protokoll']);
     if (S.me.editor) nav.push(['texte', 'Texte']);
+    if (!content.flat(Infinity).includes(msgs)) content.unshift(msgs);
     app.replaceChildren(
       el('header', { class: 'top' },
-        el('div', { class: 'brand' }, el('strong', { text: 'Debriefing GB26' }), el('span', { class: 'sub', text: 'Team SUI-2 · Hausaufgabe und gemeinsamer Bereich' })),
+        el('div', { class: 'brand' }, el('img', { src: './img/logo-gbts.png', alt: 'Gas Balloon Team Switzerland' }),
+          el('div', { class: 'bt' }, el('strong', { text: 'Debriefing GB26' }), el('span', { class: 'sub', text: 'Team SUI-2 · Hausaufgabe und gemeinsamer Bereich' }))),
         el('nav', { class: 'main' }, nav.map(([h, t]) => el('a', { href: '#' + h, 'aria-current': (active === h || (h === 'teil-A' && active.startsWith('teil-'))) ? 'page' : null, text: t }))),
         el('div', { class: 'top-right' },
           el('div', { class: 'who' }, S.me.name, el('br'), el('span', { class: 'small', text: S.open ? 'Frist ' + deadlineText() : 'Frist abgelaufen' })),
           el('div', { class: 'logo' }, el('img', { src: './img/logo.png', alt: 'Wicki Partners Ballonteam' }), el('span', { class: 'ver', text: 'v' + CFG.version })))),
       el('main', {}, ...content));
+    document.body.classList.toggle('haspol', !!document.getElementById('polaroid'));
   }
-  const stepsNav = cur => el('div', { class: 'steps' }, PART_IDS.map(id => { const [c, st] = partStatus(id); return el('a', { href: '#teil-' + id, class: c, 'aria-current': id === cur ? 'page' : null }, el('b', { text: id }), el('span', { text: P(id).t }), el('span', { class: 'st', text: st })); }));
+  function stepsNav(cur, card) {
+    const nav = el('nav', { class: 'steps', 'aria-label': 'Teile der Hausaufgabe' }, PART_IDS.map(id => {
+      const [c, st] = partStatus(id);
+      return el('a', { href: '#teil-' + id, class: c, 'aria-current': id === cur ? 'page' : null },
+        el('span', { class: 'ic' }, icon(id, 22, id === cur), el('b', { text: id })), el('span', { text: P(id).t }), el('span', { class: 'st', text: st }));
+    }));
+    return card ? el('div', { class: 'stepscard' }, nav) : nav;
+  }
 
   // ---------- Start ----------
   function viewStart() {
     const T = C.texte;
     shell('start',
-      el('h1', { text: fill(T.start_titel) }),
-      el('div', { class: 'card stack' },
+      titleRow({ title: fill(T.start_titel), cls: 'start short' }),
+      el('div', { class: 'card stack pol-next' },
         el('h2', { text: 'Debriefing Gordon Bennett 2026' }),
         el('p', { text: fill(T.termin) }),
         el('p', { text: fill(T.start_ziel) }),
@@ -149,7 +221,8 @@
       el('div', { class: 'card stack' },
         el('h2', { text: fill(T.anon_titel) }),
         el('ul', {}, String(T.anon_regeln || '').split('\n').filter(s => s.trim()).map(s => el('li', { text: fill(s) })),
-          el('li', {}, 'Der Quellcode ist einsehbar: ', el('a', { href: 'https://github.com/bwicki/gb26debrief', target: '_blank', rel: 'noopener', text: 'github.com/bwicki/gb26debrief' }), '.'))));
+          el('li', {}, 'Der Quellcode ist einsehbar: ', el('a', { href: 'https://github.com/bwicki/gb26debrief', target: '_blank', rel: 'noopener', text: 'github.com/bwicki/gb26debrief' }), '.')),
+        T.protokoll_hinweis ? el('p', { class: 'note', text: fill(T.protokoll_hinweis) }) : null));
   }
   function nextOpenPart() { const id = PART_IDS.find(x => partStatus(x)[0] !== 'ok'); return id || 'A'; }
   async function setDone(v) { try { await API.setDone(v); S.me.done = v; msg(v ? 'Danke – als abgeschlossen gemeldet.' : 'Meldung zurückgenommen.'); viewStart(); } catch (e) { err(e); } }
@@ -168,7 +241,7 @@
     const prev = idx > 0 ? el('a', { class: 'btn sec', href: '#teil-' + PART_IDS[idx - 1] }, '← ' + PART_IDS[idx - 1]) : el('span');
     const next = idx < PART_IDS.length - 1 ? el('a', { class: 'btn sec', href: '#teil-' + PART_IDS[idx + 1] }, PART_IDS[idx + 1] + ' →') : el('a', { class: 'btn sec', href: '#start' }, 'Übersicht');
 
-    const modeBox = part.anon ? el('div', { class: 'mode' },
+    const modeBox = part.anon ? el('div', { class: 'mode pol-next' },
       el('span', { class: 'label', text: 'Abgabe' }),
       el('div', { class: 'seg' },
         el('button', { 'aria-pressed': mode === 'named' ? 'true' : 'false', onclick: () => { LS.set(key(id, 'mode'), 'named'); rerender(); } }, 'Mit Namen'),
@@ -176,18 +249,18 @@
       mode === 'anon' ? el('label', {}, el('input', { type: 'checkbox', checked: showFn, onchange: e => LS.set(key(id, 'fn'), e.target.checked) }), 'Funktion anzeigen (' + (fnLabels().join(', ') || 'in Teil A noch keine gewählt') + ')') : null,
       mode === 'anon' && S.named[id] ? el('span', { class: 'small', text: 'Beim anonymen Absenden wird deine namentliche Fassung dieses Teils gelöscht.' }) : null) : null;
 
-    const head = el('div', { class: 'stack' }, el('h1', { text: 'Teil ' + id + ' – ' + part.t }), el('p', { class: 'note', text: fill(part.d) }),
-      ro ? el('div', { class: 'confirm', text: 'Die Frist ist abgelaufen; Eingaben sind nicht mehr möglich.' }) : null);
+    const head = titleRow({ icon: icon(id, 52, true), title: 'Teil ' + id + ' – ' + part.t, desc: fill(part.d),
+      extra: ro ? el('div', { class: 'confirm', text: 'Die Frist ist abgelaufen; Eingaben sind nicht mehr möglich.' }) : null });
 
     if (part.anon && mode === 'anon' && sent && !LS.get(key(id, 'draft'))) {
-      shell('teil-' + id, stepsNav(id), head, modeBox,
+      shell('teil-' + id, stepsNav(id, true), head, modeBox,
         el('div', { class: 'locked' }, 'Teil ' + id + ' wurde am ' + dmy(sent) + ' anonym abgeschickt. Er lässt sich nicht mehr ändern. ',
           ro ? null : el('button', { class: 'sec', onclick: () => { LS.set(key(id, 'draft'), {}); rerender(); } }, 'Weiteren anonymen Eintrag erfassen')),
-        el('div', { class: 'spread' }, prev, next));
+        msgs, el('div', { class: 'spread' }, prev, next));
       return;
     }
 
-    const form = el('div', { class: 'card' }, RENDER[id](d, save, rerender));
+    const form = el('div', { class: 'card' }, part.anon ? null : el('div', { class: 'cardhead', text: id === 'H' ? 'Vertraulich – nur für Balthasar' : 'Deine Angaben' }), RENDER[id](d, save, rerender));
     if (ro) form.querySelectorAll('input,textarea,select,button').forEach(x => { x.disabled = true; });
     const actions = el('div', { class: 'actions' });
     if (!ro) {
@@ -214,7 +287,7 @@
         actions.append(confirmBox, el('button', { onclick: () => { confirmBox.hidden = false; } }, 'Anonym abschicken'));
       }
     }
-    shell('teil-' + id, stepsNav(id), head, modeBox, form, el('div', { class: 'spread' }, prev, actions, next));
+    shell('teil-' + id, stepsNav(id, true), head, modeBox, form, msgs, el('div', { class: 'spread' }, prev, actions, next));
   }
 
   // ---------- Formularbausteine ----------
@@ -326,8 +399,8 @@
       return el('span', {}, el('button', { class: 'ghost', onclick: () => { ok.hidden = false; } }, 'entfernen'), ok);
     };
     const nd = { title: '', url: '', body: '' };
-    shell('gemeinsam', el('h1', { text: 'Gemeinsamer Bereich' }),
-      el('div', { class: 'card stack' }, el('h2', { text: 'Unterlagen' }),
+    shell('gemeinsam', titleRow({ title: 'Gemeinsamer Bereich', cls: 'start short' }),
+      el('div', { class: 'card stack pol-next' }, el('h2', { text: 'Unterlagen' }),
         docs.length ? el('ul', {}, docs.map(x => el('li', {}, x.url ? el('a', { href: x.url, target: '_blank', rel: 'noopener', text: x.title }) : el('b', { text: x.title }), ed ? [' ', rmBtn(x)] : null, x.body ? el('div', { class: 'small', style: 'white-space:pre-wrap', text: x.body }) : null)))
           : el('p', { class: 'note', text: 'Noch keine Unterlagen.' }),
         ed ? el('details', {}, el('summary', { text: '+ Unterlage hinzufügen' }),
@@ -407,8 +480,105 @@
           el('button', { class: 'sec', disabled: S.open ? true : null, onclick: () => dump('gb26debrief_anonym', API.admin.anon) }, S.open ? 'Anonyme Teile (ab Frist)' : 'Anonyme Teile'),
           el('button', { class: 'sec', onclick: () => dump('gb26debrief_texte', async () => C) }, 'Texte und Fragen')),
         el('p', { class: 'note', text: 'Die Antworten enthalten die Kennungen der Fragen; «Texte und Fragen» liefert dazu den Wortlaut.' })),
+      el('div', { class: 'card stack' }, el('h2', { text: 'Bilder für das Polaroid' }),
+        el('p', { class: 'note', text: 'Die Bilder liefert nur die API aus, mit gültigem persönlichem Link. Beim Hochladen schneidet die App jedes Bild quadratisch zu (480 × 480 px). Die Bildlegende erscheint unter dem Bild.' }),
+        el('label', { class: 'btn sec', style: 'align-self:flex-start' }, '+ Bilder hochladen', el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true, hidden: true, onchange: e => uploadImages(e.target.files) })),
+        el('div', { id: 'imgsadmin' })),
       el('div', { class: 'card stack' }, el('h2', { text: 'Unterlagen' }),
         el('p', { class: 'note' }, 'Unterlagen fügen Admin und Redaktion direkt im ', el('a', { href: '#gemeinsam', text: 'gemeinsamen Bereich' }), ' hinzu oder entfernen sie dort.')));
+    imagesAdmin();
+  }
+  async function imagesAdmin() {
+    const box = document.getElementById('imgsadmin'); if (!box) return;
+    let list = [];
+    try { list = await API.images(); POL.list = list; polStart(); } catch (e) { return err(e); }
+    box.replaceChildren(el('p', { class: 'small muted', text: list.length + ' Bilder' }), el('div', { class: 'imgs' }, list.map(x => {
+      const im = el('img', { alt: x.cap || 'Bild' });
+      polUrl(x.id).then(u => { im.src = u; }).catch(() => {});
+      const cap = el('input', { type: 'text', value: x.cap || '', placeholder: 'Bildlegende', 'aria-label': 'Bildlegende', onchange: async e => {
+        try { await API.admin.patchImage(x.id, { cap: e.target.value }); x.cap = e.target.value; msg('Bildlegende gespeichert.'); } catch (er) { err(er); }
+      } });
+      const ok = el('span', { hidden: true },
+        el('button', { class: 'danger', onclick: async () => { try { await API.admin.deleteImage(x.id); POL.urls.delete(x.id); msg('Bild entfernt.', 'warn'); imagesAdmin(); } catch (er) { err(er); } } }, 'Ja'),
+        el('button', { class: 'ghost', onclick: () => { ok.hidden = true; } }, 'Nein'));
+      return el('div', { class: 'it' }, im, cap, el('div', { class: 'row' }, el('button', { class: 'ghost', onclick: () => { ok.hidden = false; } }, 'entfernen'), ok));
+    })));
+  }
+  async function squareJpeg(file) {
+    const bmp = await createImageBitmap(file);
+    const m = Math.min(bmp.width, bmp.height), c = document.createElement('canvas');
+    c.width = c.height = 480;
+    c.getContext('2d').drawImage(bmp, (bmp.width - m) / 2, (bmp.height - m) / 2, m, m, 0, 0, 480, 480);
+    return c.toDataURL('image/jpeg', 0.82);
+  }
+  async function uploadImages(files) {
+    let n = 0;
+    for (const f of files) {
+      try { await API.admin.addImage({ data: await squareJpeg(f), mime: 'image/jpeg', cap: '' }); n++; }
+      catch (e) { msg(f.name + ': ' + ((e && e.message) || 'Bild lässt sich nicht lesen (HEIC bitte zuerst in JPEG umwandeln)'), 'err'); }
+    }
+    if (n) msg(n + (n === 1 ? ' Bild hinzugefügt.' : ' Bilder hinzugefügt.'));
+    imagesAdmin();
+  }
+
+  // ---------- Protokoll (Admin) ----------
+  let R = { list: [], events: [], more: false, filter: 'alle', remind: null };
+  async function viewProtokoll() {
+    if (!S.me.admin) return viewStart();
+    shell('protokoll', el('h1', { text: 'Protokoll' }), el('div', { class: 'card', text: 'Wird geladen …' }));
+    try { const [l, ev] = await Promise.all([API.admin.participants(), API.admin.events()]); R.list = l; R.events = ev.events; R.more = ev.more; }
+    catch (e) { err(e); }
+    renderProtokoll();
+  }
+  const daysAgo = iso => iso ? Math.floor((Date.now() - Date.parse(iso)) / 86400000) : null;
+  const when = iso => iso ? whenText(iso) : '–';
+  function renderProtokoll() {
+    const t0 = iso => iso ? Date.parse(iso) : 0;
+    const people = R.list.filter(p => p.rolle !== 'admin').slice()
+      .sort((a, b) => (a.done - b.done) || (t0(a.last_seen) - t0(b.last_seen)) || a.name.localeCompare(b.name));
+    const state = p => {
+      if (p.done) return el('span', { class: 'badge g', text: 'abgeschlossen' });
+      if (p.link_state !== 'aktiv') return el('span', { class: 'badge', text: p.link_state === 'neu' ? 'noch kein Link' : 'Link widerrufen' });
+      if (!p.first_seen) return el('span', { class: 'badge r', text: 'Link noch nie geöffnet' });
+      const d = daysAgo(p.last_seen);
+      return el('span', { class: 'badge' + (d >= 4 ? ' y' : ''), text: d === 0 ? 'heute aktiv' : 'vor ' + d + (d === 1 ? ' Tag' : ' Tagen') + ' aktiv' });
+    };
+    const remindBox = R.remind ? (() => {
+      const p = R.remind;
+      const t = el('textarea', { value: fill(C.texte.erinnerung, { vorname: p.name.split(' ')[0] }), style: 'min-height:130px' });
+      return el('div', { class: 'linkbox' }, el('b', { text: 'Erinnerung an ' + p.name }), t,
+        el('div', { class: 'row' },
+          el('button', { onclick: () => { window.open('https://wa.me/?text=' + encodeURIComponent(t.value), '_blank', 'noopener'); } }, 'In WhatsApp öffnen'),
+          el('button', { class: 'sec', onclick: () => navigator.clipboard.writeText(t.value).then(() => msg('Erinnerung kopiert.')) }, 'Text kopieren'),
+          el('button', { class: 'ghost', onclick: () => { R.remind = null; renderProtokoll(); } }, 'Schliessen')),
+        el('p', { class: 'note', text: 'Vorlage unter «Texte → WhatsApp-Texte → Erinnerung». Den Kontakt wählst du in WhatsApp selbst.' }));
+    })() : null;
+    const rows = people.map(p => el('tr', {},
+      el('td', {}, el('b', { text: p.name }), el('div', { class: 'small muted', text: [p.funktion, p.team].filter(Boolean).join(' · ') })),
+      el('td', {}, state(p)),
+      el('td', { class: 'small', text: when(p.first_seen) }),
+      el('td', { class: 'small', text: when(p.last_seen) }),
+      el('td', { class: 'mono small', text: (p.named_parts.join(' ') || '–') + (p.confidential ? ' · H' : '') }),
+      el('td', {}, p.done ? null : el('button', { class: 'sec', onclick: () => { R.remind = p; renderProtokoll(); window.scrollTo(0, 0); } }, 'Erinnern'))));
+    const shown = R.events.filter(e => R.filter === 'alle' || e.kind === R.filter);
+    const copyText = shown.map(e => when(e.at) + '\t' + (e.name || '–') + '\t' + e.text).join('\n');
+    const seg = (k, t) => el('button', { 'aria-pressed': R.filter === k ? 'true' : 'false', onclick: () => { R.filter = k; renderProtokoll(); } }, t);
+    shell('protokoll', el('h1', { text: 'Protokoll' }), remindBox,
+      el('div', { class: 'card stack' },
+        el('div', { class: 'spread' }, el('h2', { text: 'Stand je Person' }), el('span', { class: 'small muted', text: 'oben: wer am längsten nicht aktiv war' })),
+        el('div', { class: 'tablewrap' }, el('table', { class: 'grid' },
+          el('thead', {}, el('tr', {}, ['Name', 'Stand', 'Link erstmals geöffnet', 'Zuletzt aktiv', 'Teile mit Namen', ''].map(t => el('th', { text: t })))),
+          el('tbody', {}, rows))),
+        el('p', { class: 'note', text: '«Aktiv» heisst: Seite mit dem persönlichen Link geöffnet. Anonym abgeschickte Teile erscheinen hier nicht und werden nicht protokolliert – wer nur anonym abgibt, meldet sich am besten mit «Hausaufgabe abgeschlossen».' })),
+      el('div', { class: 'card stack' },
+        el('div', { class: 'spread' }, el('h2', { text: 'Ereignisse und Systemmeldungen' }),
+          el('div', { class: 'row' }, el('div', { class: 'seg' }, seg('alle', 'Alle'), seg('teilnahme', 'Teilnehmende'), seg('system', 'System')),
+            el('button', { class: 'ghost', onclick: () => navigator.clipboard.writeText(copyText).then(() => msg('Liste kopiert.')) }, 'Liste kopieren'))),
+        shown.length ? el('div', {}, shown.map(e => el('div', { class: 'ev ' + e.kind }, el('time', { text: when(e.at) }), el('span', { class: 'who', text: e.name || (e.kind === 'system' ? 'System' : '–') }), el('span', { text: e.text }))))
+          : el('p', { class: 'note', text: 'Noch keine Einträge.' }),
+        R.more ? el('div', {}, el('button', { class: 'sec', onclick: async () => {
+          try { const ev = await API.admin.events(R.events[R.events.length - 1].id); R.events = R.events.concat(ev.events); R.more = ev.more; renderProtokoll(); } catch (e) { err(e); }
+        } }, 'Ältere laden')) : null));
   }
   function toLocalInput(iso) { const d = new Date(iso); const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`; }
   function download(name, obj) {
@@ -462,12 +632,13 @@
         el('button', { class: 'sec', onclick: () => { E = clone(C); dirty = false; rr(); } }, 'Verwerfen'),
         el('button', { class: 'sec', onclick: () => download('gb26debrief_texte', E) }, 'Export'),
         el('label', { class: 'btn sec' }, 'Import', el('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async e => { try { const f = e.target.files[0]; E = merge(DEF, JSON.parse(await f.text())); dirty = true; msg('Import geladen – mit «Speichern» übernehmen.', 'warn'); rr(); } catch (x) { err(x); } } })),
-        el('button', { class: 'ghost', onclick: () => { E = clone(DEF); dirty = true; msg('Alle Texte auf Standard gesetzt – mit «Speichern» übernehmen.', 'warn'); rr(); } }, 'Alles auf Standard')));
+        el('button', { class: 'ghost', onclick: () => { E = clone(DEF); dirty = true; msg('Alle Texte auf Standard gesetzt – mit «Speichern» übernehmen.', 'warn'); rr(); } }, 'Alles auf Standard')),
+      el('div', { style: 'flex-basis:100%' }, msgs));
 
     async function saveTexte() {
       try {
         const ov = diff(DEF, E);
-        const r = await API.saveTexts(Object.keys(ov).length ? ov : null, TM && TM.v);
+        const r = await API.saveTexts(Object.keys(ov).length ? ov : null, TM && TM.v, changeSummary(C, E));
         TM = r.meta; C = merge(DEF, ov); E = clone(C); dirty = false;
         msg('Texte gespeichert – gelten ab sofort für alle.'); rr();
       } catch (e) {
@@ -485,10 +656,12 @@
       sec('Startseite und Allgemein', reset('texte'),
         fT(T, 'termin', 'Termin'), fT(T, 'start_titel', 'Begrüssung'), fT(T, 'start_ziel', 'Ziel', true), fT(T, 'start_frist', 'Hinweis zur Frist', true),
         fT(T, 'anon_titel', 'Titel Anonymität'), fT(T, 'anon_regeln', 'Regeln zur Anonymität', 'big', 'Eine Regel pro Zeile.'),
+        fT(T, 'protokoll_hinweis', 'Hinweis zum Protokoll (Startseite, unter den Regeln)', true),
         fT(T, 'gemeinsam_ergebnisse', 'Gemeinsamer Bereich: Hinweis zu Ergebnissen und Live-Ansicht', true),
         fT(T, 'gate_text', 'Zugangsseite ohne Link'), fT(T, 'gate_hinweis', 'Zugangsseite: Hinweis', true)),
-      sec('WhatsApp-Einladung', null, fT(T, 'whatsapp', 'Vorlage', 'big', 'Platzhalter {vorname} und {link} werden beim Erstellen des Links ersetzt.'),
-        el('div', {}, el('button', { class: 'ghost', onclick: () => { T.whatsapp = DEF.texte.whatsapp; ch(); rr(); } }, 'Standard'))),
+      sec('WhatsApp-Texte', null, fT(T, 'whatsapp', 'Einladung mit Link', 'big', 'Platzhalter {vorname} und {link} werden beim Erstellen des Links ersetzt.'),
+        fT(T, 'erinnerung', 'Erinnerung (Protokoll → «Erinnern»)', 'big', 'Platzhalter {vorname} und {frist}. Den Link kennt die App nachträglich nicht mehr.'),
+        el('div', {}, el('button', { class: 'ghost', onclick: () => { T.whatsapp = DEF.texte.whatsapp; T.erinnerung = DEF.texte.erinnerung; ch(); rr(); } }, 'Standard'))),
       sec('Teile A–H: Titel und Beschreibung', reset('teile'), PART_IDS.map(id => el('div', { class: 'stack' }, el('span', { class: 'label', text: 'Teil ' + id }), fT(E.teile[id], 't', 'Titel'), fT(E.teile[id], 'd', 'Beschreibung', true)))),
       sec('Teil A: Funktionen und Teilnahme', null,
         fT(E.a, 'funktion_frage', 'Frage Funktion'), fT(E.a, 'funktion_hinweis', 'Hinweis'), fT(E.a, 'andere_ph', 'Feld «andere Funktion»'),
@@ -522,6 +695,17 @@
       sec('Gemeinsam: Ablauf 18.12.', reset('ablauf'), items(E.ablauf, [{ k: 'z', l: 'Zeit', w: '120px' }, { k: 't', l: 'Programmpunkt' }], { remove: true, showId: false, add: () => ({ z: '', t: '' }) })));
   }
 
+  const SECTION = { teile: 'Teile A–H', a: 'Teil A', funktionen: 'Funktionen', felder: 'Teil B: Themenfelder', phasen: 'Teil C: Phasen', bezugspunkte: 'Teil C: Bezugspunkte',
+    fragen: 'Teil D: Fragenblöcke', kategorien: 'Teil E: Kategorien', bereiche: 'Teil E: Bereiche', runbooks: 'Teil F: Runbooks', g: 'Teil G', h: 'Teil H', ablauf: 'Ablauf 18.12.' };
+  function changeSummary(before, after) {
+    const d = diff(before, after), out = new Set();
+    for (const k of Object.keys(d)) {
+      if (k === 'texte') Object.keys(d.texte).forEach(j => out.add(/whatsapp|erinnerung/.test(j) ? 'WhatsApp-Texte' : 'Startseite und Allgemein'));
+      else out.add(SECTION[k] || k);
+    }
+    return [...out].join(', ');
+  }
+
   // ---------- Zugang und Routen ----------
   function gate(text) {
     app.replaceChildren(el('main', {}, el('div', { class: 'card stack gate' },
@@ -537,6 +721,7 @@
     if (h === 'gemeinsam') return viewShared();
     if (h === 'admin') return viewAdmin();
     if (h === 'texte') return viewTexte();
+    if (h === 'protokoll') return viewProtokoll();
     return viewStart();
   }
   async function boot() {
@@ -544,7 +729,8 @@
     if (m) { API.setToken(m[1]); history.replaceState(null, '', location.pathname + '#start'); }
     if (!API.token) return gate(C.texte.gate_text);
     try {
-      const [j, tx] = await Promise.all([API.me(), API.texts().catch(() => null)]);
+      const [j, tx, im] = await Promise.all([API.me(), API.texts().catch(() => null), API.images().catch(() => [])]);
+      POL.list = im || []; polStart();
       S = { me: j.me, deadline: j.deadline, open: j.open, named: j.named || {}, confidential: j.confidential };
       S.me.editor = !!(S.me.editor || S.me.admin);
       C = merge(DEF, tx && tx.content); TM = (tx && tx.meta) || null; E = null;

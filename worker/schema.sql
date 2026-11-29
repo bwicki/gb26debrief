@@ -54,3 +54,33 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 INSERT OR IGNORE INTO settings (k, v) VALUES ('deadline', '2026-12-09T22:59:59Z');
+
+-- Bilder für das Polaroid (nur über die API mit gültigem Link abrufbar; Base64)
+CREATE TABLE IF NOT EXISTS images (
+  id TEXT PRIMARY KEY,
+  sort INTEGER NOT NULL DEFAULT 0,
+  cap TEXT NOT NULL DEFAULT '',
+  mime TEXT NOT NULL DEFAULT 'image/jpeg',
+  data TEXT NOT NULL,
+  created TEXT NOT NULL
+);
+
+-- Protokoll: Aktivität (Seite geöffnet, Teile mit Namen, Teil H, Abschlussmeldung) und Systemänderungen.
+-- Anonymes Absenden wird nicht protokolliert.
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  pid TEXT,
+  name TEXT NOT NULL DEFAULT '',
+  text TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS events_at ON events (at);
+
+-- Erster und letzter Seitenaufruf je Person
+CREATE TABLE IF NOT EXISTS seen (
+  participant_id TEXT PRIMARY KEY,
+  first TEXT NOT NULL,
+  last TEXT NOT NULL,
+  logged TEXT NOT NULL
+);

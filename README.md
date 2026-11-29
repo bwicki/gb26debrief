@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.1.3 · README Dok. 261121-02**
+**App 0.2.0 · README Dok. 261129-01**
 
 Hausaufgabe und gemeinsamer Bereich für das Debriefing Gordon Bennett 2026 des Teams SUI-2 am 18.12.2026
 (Universität Bern und Zoom). Zugang nur mit persönlichem Link, den der Admin je Person erstellt und per WhatsApp
@@ -8,17 +8,42 @@ versendet. Grundlage: Konzept v1.2 (Dropbox «047 Debriefing GB26\01_Konzept»).
 
 **Live:** https://gb26debrief.wicki.aero · **Repository:** https://github.com/bwicki/gb26debrief
 **Stack:** HTML/CSS/JS ohne Build-Schritt (GitHub Pages aus dem Repository-Stamm), Cloudflare Worker
-`gb26debrief-api` mit D1 `gb26debrief`, IBM Plex. Gestaltung wie krt2.wicki.aero / analyze.wicki.aero.
+`gb26debrief-api` mit D1 `gb26debrief`, IBM Plex. Gestaltung wie krt2.wicki.aero / analyze.wicki.aero; oben links
+das Logo Gas Balloon Team Switzerland (`img/logo-gbts.png`), rechts das Wicki-Partners-Ballonteam-Logo.
 
 ## Seiten
 
 | Seite | Inhalt | Stand |
 |---|---|---|
-| `#start` | Übersicht, Status der Teile A–H, «Hausaufgabe abgeschlossen», Regeln zur Anonymität | 0.1.0 |
-| `#teil-A` … `#teil-H` | Hausaufgabe: A Person & Funktion, B Gesamtteam, C Zeitstrahl, D Fachbereich, E Retrospektive, F Runbooks, G Ausblick GB27, H vertraulich | 0.1.1 |
-| `#gemeinsam` | Unterlagen (Admin und Redaktion fügen hinzu und entfernen), Ablauf 18.12.; Ergebnisse ab 15.12. und Live-Ansicht am 18.12. folgen | 0.1.3 |
-| `#admin` | Teilnehmende, Rolle Redaktion, persönliche Links (WhatsApp, Kopieren, Widerrufen), Frist, Auswertung als JSON | 0.1.3 |
+| `#start` | Übersicht, Status der Teile A–H, «Hausaufgabe abgeschlossen», Regeln zur Anonymität, Hinweis zum Protokoll | 0.2.0 |
+| `#teil-A` … `#teil-H` | Hausaufgabe: A Person & Funktion, B Gesamtteam, C Zeitstrahl, D Fachbereich, E Retrospektive, F Runbooks, G Ausblick GB27, H vertraulich | 0.2.0 |
+| `#gemeinsam` | Unterlagen (Admin und Redaktion fügen hinzu und entfernen), Ablauf 18.12.; Ergebnisse ab 15.12. und Live-Ansicht am 18.12. folgen | 0.2.0 |
+| `#admin` | Teilnehmende, Rolle Redaktion, persönliche Links (WhatsApp, Kopieren, Widerrufen), Frist, Auswertung als JSON, Bilder für das Polaroid | 0.2.0 |
+| `#protokoll` | nur Admin: Stand je Person (Link erstmals geöffnet, zuletzt aktiv, Teile mit Namen, abgeschlossen), «Erinnern» per WhatsApp, Ereignisse und Systemmeldungen | 0.2.0 |
 | `#texte` | Admin und Redaktion: alle Texte und Listen der Oberfläche bearbeiten | 0.1.2 |
+
+## Gestaltung
+
+* Symbole A–H im Zweiton-Stil (Linie auf versetztem gelbem Feld, aktiver Teil rötlich), in `src/app.js` (`GLYPH`).
+* Polaroid: Start, Teile A–H und Gemeinsam zeigen oben rechts ein Zufallsbild als schräg aufgelegtes Polaroid, das
+  über den Kasten darüber und darunter reicht; dort ist rechts Platz freigehalten, damit es keine Schrift verdeckt.
+  Alle 2.5 Minuten wechselt das Bild mit Überblenden, jedes Mal mit anderem Winkel (2–6°, mindestens 2.5° Unterschied).
+  Auf dem Handy steht es klein neben dem Titel. Bildlegende = Ort und Aufnahmezeit, nur wo Aufnahmedaten vorliegen.
+* Bilder liegen in D1 (`images`, Base64, 480 × 480 px) und kommen nur über `GET /api/images/:id` mit gültigem Link;
+  im öffentlichen Repository liegen keine Fotos. Verwaltung unter `#admin` (Hochladen mit quadratischem Zuschnitt
+  im Browser, Bildlegende, Entfernen). Erstbestand: 40 GB26-Bilder aus der Diashow «GB26 Epilogium FINAL».
+* Meldungen stehen in der Seite (bei den Teilen über den Knöpfen, im Texteditor in der Leiste), bleiben stehen und
+  sind kopierbar.
+
+## Protokoll
+
+* Tabelle `events`: `teilnahme` = Link erstmals geöffnet, Seite geöffnet (höchstens alle 30 Minuten je Person),
+  Teil mit Namen gespeichert, Teil H gespeichert, Abschluss gemeldet/zurückgenommen; `system` = Texte gespeichert
+  (mit geänderten Abschnitten), Unterlagen, Bilder, Personen, Links, Redaktion, Frist – jeweils mit Name.
+* Tabelle `seen`: erster und letzter Seitenaufruf je Person.
+* **Anonymes Absenden wird nicht protokolliert**, auch nicht ohne Teil. Das Löschen der namentlichen Fassung beim
+  anonymen Absenden ebenfalls nicht.
+* API: `GET /api/admin/events?before=<id>` (Admin), Teilnehmerliste mit `first_seen`, `last_seen`.
 
 ## Rollen
 
@@ -62,6 +87,7 @@ dort nicht ändern.
 | Teile B–G anonym | `anon` | **nein**: keine Personenkennung, kein Zeitstempel, keine IP, zufällige Kennung, `WITHOUT ROWID` | Admin erst nach der Frist |
 | Teil H vertraulich | `confidential` | ja, getrennt von B–G | nur Admin |
 | Abgeschlossen ja/nein | `participants.done` | ja, ohne Zeit | Admin |
+| Protokoll | `events`, `seen` | ja, mit Zeit – ohne anonymes Absenden | Admin |
 
 * Worker-Logs ausgeschaltet (`[observability] enabled = false`); der Worker schreibt keine Anfragedaten.
 * Anonym abgeschickte Teile sind nicht mehr änderbar; der Entwurf bleibt bis zum Absenden im Browser.
