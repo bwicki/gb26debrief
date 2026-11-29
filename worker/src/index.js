@@ -5,7 +5,7 @@
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 const MAX_DATA = 64 * 1024;
@@ -33,7 +33,7 @@ export default {
 
 function corsHeaders(env, origin) {
   const allowed = String(env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
-  const h = { 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization,X-Upload-Key', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
+  const h = { 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type,Authorization', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
   if (allowed.includes(origin)) h['Access-Control-Allow-Origin'] = origin;
   return h;
 }
@@ -99,16 +99,6 @@ async function seen(env, me) {
 
 // ---------- Bilder (nur mit gültigem Link abrufbar) ----------
 function b64bytes(s) { const bin = atob(s); const a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a; }
-async function uploader(req, env) {
-  // Admin, oder einmaliger Upload-Schlüssel (nur SHA-256 in settings «upload_hash»)
-  const k = req.headers.get('X-Upload-Key');
-  if (k) {
-    const h = await setting(env, 'upload_hash');
-    if (h && h === await sha256(k)) return { id: null, name: 'Upload', is_admin: 1 };
-    throw new HttpError(401, 'auth', 'Upload-Schlüssel ungültig');
-  }
-  return admin(req, env);
-}
 async function addImage(env, b) {
   const d = String(b.data || '').replace(/^data:[^,]*,/, '');
   if (!d || !/^[A-Za-z0-9+/=]+$/.test(d)) throw bad('image', 'Bilddaten fehlen');
@@ -245,11 +235,7 @@ async function route(req, env, url) {
     if (!r) throw new HttpError(404, 'notfound', 'Bild nicht gefunden');
     return new Response(b64bytes(r.data), { headers: { 'Content-Type': r.mime, 'Cache-Control': 'private, max-age=604800' } });
   }
-  if (p === '/api/admin/images' && M === 'POST') {
-    const me = await uploader(req, env); const b = await body(req); const id = await addImage(env, b);
-    if (me.id) await logEvent(env, 'system', me, `Bild hinzugefügt${b.cap ? ' («' + text(b.cap, 200, 'Bildlegende') + '»)' : ''}`);   // Upload mit Schlüssel: kein Eintrag je Bild
-    return json({ ok: true, id });
-  }
+
 
   // ----- Admin -----
   if (seg[1] === 'admin') {
@@ -322,6 +308,15 @@ async function route(req, env, url) {
     if (sub[0] === 'docs') {
       if (sub.length === 1 && M === 'POST') return json({ ok: true, id: await addDoc(env, await body(req)) });
       if (sub.length === 2 && M === 'DELETE') { await env.DB.prepare('DELETE FROM docs WHERE id = ?').bind(sub[1]).run(); return json({ ok: true }); }
+    }
+    if (sub[0] === 'images' && sub.length === 1 && M === 'POST') {
+      const b = await body(req); const id = await addImage(env, b);
+      if (!b.nolog) await logEvent(env, 'system', A, `Bild hinzugefügt${b.cap ? ' («' + text(b.cap, 200, 'Bildlegende') + '»)' : ''}`);
+      return json({ ok: true, id });
+    }
+    if (sub[0] === 'note' && M === 'POST') {   // Sammelmeldung der Oberfläche, z. B. nach dem Hochladen mehrerer Bilder
+      await logEvent(env, 'system', A, text((await body(req)).text, 300, 'Meldung'));
+      return json({ ok: true });
     }
     if (sub[0] === 'images' && sub.length === 2) {
       const cur = await env.DB.prepare('SELECT id, cap FROM images WHERE id = ?').bind(sub[1]).first();

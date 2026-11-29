@@ -482,7 +482,8 @@
         el('p', { class: 'note', text: 'Die Antworten enthalten die Kennungen der Fragen; «Texte und Fragen» liefert dazu den Wortlaut.' })),
       el('div', { class: 'card stack' }, el('h2', { text: 'Bilder für das Polaroid' }),
         el('p', { class: 'note', text: 'Die Bilder liefert nur die API aus, mit gültigem persönlichem Link. Beim Hochladen schneidet die App jedes Bild quadratisch zu (480 × 480 px). Die Bildlegende erscheint unter dem Bild.' }),
-        el('label', { class: 'btn sec', style: 'align-self:flex-start' }, '+ Bilder hochladen', el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', multiple: true, hidden: true, onchange: e => uploadImages(e.target.files) })),
+        el('label', { class: 'btn sec', style: 'align-self:flex-start' }, '+ Bilder hochladen', el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp,.json,application/json', multiple: true, hidden: true, onchange: e => uploadImages(e.target.files) })),
+        el('p', { class: 'note', text: 'Liegt eine «bildlegenden.json» bei (Dateiname → Kennung, Reihenfolge, Bildlegende), übernimmt die App die Legenden; ein Bild mit gleicher Kennung wird ersetzt.' }),
         el('div', { id: 'imgsadmin' })),
       el('div', { class: 'card stack' }, el('h2', { text: 'Unterlagen' }),
         el('p', { class: 'note' }, 'Unterlagen fügen Admin und Redaktion direkt im ', el('a', { href: '#gemeinsam', text: 'gemeinsamen Bereich' }), ' hinzu oder entfernen sie dort.')));
@@ -504,19 +505,29 @@
       return el('div', { class: 'it' }, im, cap, el('div', { class: 'row' }, el('button', { class: 'ghost', onclick: () => { ok.hidden = false; } }, 'entfernen'), ok));
     })));
   }
+  const fileData = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(f); });
   async function squareJpeg(file) {
     const bmp = await createImageBitmap(file);
+    if (bmp.width === 480 && bmp.height === 480 && file.type === 'image/jpeg') return fileData(file);   // schon zugeschnitten
     const m = Math.min(bmp.width, bmp.height), c = document.createElement('canvas');
     c.width = c.height = 480;
     c.getContext('2d').drawImage(bmp, (bmp.width - m) / 2, (bmp.height - m) / 2, m, m, 0, 0, 480, 480);
     return c.toDataURL('image/jpeg', 0.82);
   }
   async function uploadImages(files) {
+    const list = [...files], meta = {};
+    for (const f of list.filter(f => /\.json$/i.test(f.name))) {
+      try { Object.assign(meta, JSON.parse(await f.text())); } catch (e) { msg(f.name + ': ' + e.message, 'err'); }
+    }
+    const imgs = list.filter(f => !/\.json$/i.test(f.name));
+    const many = imgs.length > 3;
     let n = 0;
-    for (const f of files) {
-      try { await API.admin.addImage({ data: await squareJpeg(f), mime: 'image/jpeg', cap: '' }); n++; }
+    for (const f of imgs) {
+      const m = meta[f.name] || {};
+      try { await API.admin.addImage({ id: m.id, sort: m.sort, cap: m.cap || '', data: await squareJpeg(f), mime: 'image/jpeg', nolog: many }); n++; }
       catch (e) { msg(f.name + ': ' + ((e && e.message) || 'Bild lässt sich nicht lesen (HEIC bitte zuerst in JPEG umwandeln)'), 'err'); }
     }
+    if (n && many) API.admin.note(n + ' Bilder für das Polaroid hochgeladen').catch(() => {});
     if (n) msg(n + (n === 1 ? ' Bild hinzugefügt.' : ' Bilder hinzugefügt.'));
     imagesAdmin();
   }

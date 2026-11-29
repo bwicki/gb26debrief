@@ -52,6 +52,7 @@
       setDeadline: d => call('PUT', '/api/admin/settings', { deadline: d }),
       events: before => call('GET', '/api/admin/events' + (before ? '?before=' + before : '')),
       addImage: o => call('POST', '/api/admin/images', o),
+      note: text => call('POST', '/api/admin/note', { text }),
       patchImage: (id, o) => call('PATCH', '/api/admin/images/' + encodeURIComponent(id), o),
       deleteImage: id => call('DELETE', '/api/admin/images/' + encodeURIComponent(id))
     }
