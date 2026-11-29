@@ -77,7 +77,8 @@
   }
   const whenText = iso => new Date(iso).toLocaleString('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-  // ---------- Meldungen: bleiben stehen, kopierbar; stehen in der Seite (bei Teilen über den Knöpfen) ----------
+  // ---------- Meldungen in der Seite (bei Teilen über den Knöpfen): Bestätigungen verschwinden nach 2 s – die Änderung
+  // steht im Protokoll; Warnungen und Fehler bleiben stehen und sind kopierbar ----------
   const msgs = el('div', { id: 'msgs', 'aria-live': 'polite' });
   function msg(text, kind) {
     const t = new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
@@ -87,6 +88,7 @@
       el('button', { class: 'ghost', title: 'Schliessen', onclick: () => box.remove() }, '✕'));
     msgs.append(box);
     while (msgs.children.length > 4) msgs.firstChild.remove();
+    if ((kind || 'ok') === 'ok') setTimeout(() => { box.classList.add('out'); setTimeout(() => box.remove(), 400); }, 2000);
   }
   const err = e => msg((e && e.message) || String(e), 'err');
 

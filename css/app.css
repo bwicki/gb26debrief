@@ -115,7 +115,8 @@ table.grid td{padding:6px 8px;border-bottom:1px solid var(--hair);vertical-align
 /* Meldungen: bleiben stehen, kopierbar */
 #msgs{display:flex;flex-direction:column;gap:6px}
 #msgs:empty{display:none}
-.msg{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:14px}
+.msg{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;border-radius:10px;border:1px solid var(--border);background:var(--surface);font-size:14px;transition:opacity .4s ease}
+.msg.out{opacity:0}
 .msg.ok{background:var(--ok-bg);border-color:var(--ok-bd);color:var(--ok-fg)}
 .msg.warn{background:var(--warn-bg);border-color:var(--warn-bd);color:var(--warn-fg)}
 .msg.err{background:var(--bad-bg);border-color:var(--bad-bd);color:var(--bad-fg)}

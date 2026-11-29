@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.2.1 · README Dok. 261129-02**
+**App 0.2.2 · README Dok. 261129-03**
 
 Hausaufgabe und gemeinsamer Bereich für das Debriefing Gordon Bennett 2026 des Teams SUI-2 am 18.12.2026
 (Universität Bern und Zoom). Zugang nur mit persönlichem Link, den der Admin je Person erstellt und per WhatsApp
@@ -33,8 +33,9 @@ das Logo Gas Balloon Team Switzerland (`img/logo-gbts.png`), rechts das Wicki-Pa
   im öffentlichen Repository liegen keine Fotos. Verwaltung unter `#admin` (Hochladen mit quadratischem Zuschnitt
   im Browser, Bildlegende, Entfernen; eine mitgewählte `bildlegenden.json` setzt Kennung, Reihenfolge und Legende).
   Erstbestand: 40 GB26-Bilder aus der Diashow «GB26 Epilogium FINAL» (Dropbox `047 …\03_Illustrationen\Polaroid_480`).
-* Meldungen stehen in der Seite (bei den Teilen über den Knöpfen, im Texteditor in der Leiste), bleiben stehen und
-  sind kopierbar.
+* Meldungen stehen in der Seite (bei den Teilen über den Knöpfen, im Texteditor in der Leiste). Bestätigungen
+  verschwinden nach 2 Sekunden; die Änderung selbst steht im Protokoll. Warnungen und Fehler bleiben stehen und sind
+  kopierbar.
 
 ## Protokoll
 
