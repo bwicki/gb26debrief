@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.2.5 · README Dok. 261129-06**
+**App 0.2.6 · README Dok. 261129-07**
 
 Hausaufgabe und gemeinsamer Bereich für das Debriefing Gordon Bennett 2026 des Teams SUI-2 am 18.12.2026
 (Universität Bern und Zoom). Zugang nur mit persönlichem Link, den der Admin je Person erstellt und per WhatsApp
@@ -20,7 +20,7 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
 | `#start` | Übersicht, Status der Teile A–H, «Hausaufgabe abgeschlossen», Regeln zur Anonymität, Hinweis zum Protokoll | 0.2.0 |
 | `#teil-A` … `#teil-H` | Hausaufgabe: A Person & Funktion, B Gesamtteam, C Zeitstrahl, D Fachbereich, E Retrospektive, F Runbooks, G Ausblick GB27, H vertraulich | 0.2.0 |
 | `#gemeinsam` | Unterlagen (Admin und Redaktion fügen hinzu und entfernen), Ablauf 18.12.; Ergebnisse ab 15.12. und Live-Ansicht am 18.12. folgen | 0.2.0 |
-| `#admin` | Teilnehmende, Rolle Redaktion, persönliche Links (WhatsApp, Kopieren, Widerrufen), Frist, Auswertung als JSON, Bilder für das Polaroid | 0.2.0 |
+| `#admin` | Teilnehmende, Rolle Redaktion, persönliche Links (WhatsApp, Kopieren, bestehenden Link nochmals verschicken, Widerrufen), Frist, Auswertung als JSON, Bilder für das Polaroid | 0.2.6 |
 | `#protokoll` | nur Admin: Stand je Person (Link erstmals geöffnet, zuletzt aktiv, Teile mit Namen, abgeschlossen), «Erinnern» per WhatsApp, Ereignisse und Systemmeldungen | 0.2.0 |
 | `#texte` | Admin und Redaktion: alle Texte und Listen der Oberfläche bearbeiten | 0.1.2 |
 
@@ -83,8 +83,14 @@ dort nicht ändern.
 
 * Der persönliche Link hat die Form `https://gb26debrief.wicki.aero/#t=<Token>`. Der Teil nach `#` wird nicht an
   den Server übertragen; die App speichert das Token im Browser und schickt es nur an die eigene API.
-* In D1 steht nur der SHA-256-Wert des Tokens. Ein Link wird beim Erstellen einmal angezeigt; ein neuer Link
-  ersetzt den bisherigen, «Widerrufen» sperrt ihn.
+* Geprüft wird der Zugang über den SHA-256-Wert des Tokens (`participants.token_hash`). Ein neuer Link ersetzt den
+  bisherigen, «Widerrufen» sperrt ihn und löscht den hinterlegten Link.
+* Ab 0.2.6 steht das Token zusätzlich im Klartext in Tabelle `links`, damit der Admin einen bestehenden Link mit
+  «Link kopieren» nochmals verschicken kann, ohne einen neuen zu erzeugen (`GET /api/admin/participants/:id/link`,
+  nur Admin, jeder Abruf als `system` im Protokoll). Neue Links werden beim Erstellen hinterlegt, ältere beim
+  nächsten Öffnen durch die Person (`GET /api/me`).
+* Folge: Wer den Link einer Person hat, ist in der App diese Person – also auch der Admin. Auf die Anonymität hat
+  das keinen Einfluss: `anon` enthält keine Personenkennung, der Link führt nicht zu anonymen Einträgen.
 
 ## Anonymität (Konzept Kap. 7.5)
 
@@ -95,6 +101,7 @@ dort nicht ändern.
 | Teil H vertraulich | `confidential` | ja, getrennt von B–G | nur Admin |
 | Abgeschlossen ja/nein | `participants.done` | ja, ohne Zeit | Admin |
 | Protokoll | `events`, `seen` | ja, mit Zeit – ohne anonymes Absenden | Admin |
+| Persönliche Links | `links` | ja (Zugang der Person) | Admin, Abruf protokolliert |
 
 * Worker-Logs ausgeschaltet (`[observability] enabled = false`); der Worker schreibt keine Anfragedaten.
 * Anonym abgeschickte Teile sind nicht mehr änderbar; der Entwurf bleibt bis zum Absenden im Browser.

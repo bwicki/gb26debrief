@@ -84,3 +84,10 @@ CREATE TABLE IF NOT EXISTS seen (
   last TEXT NOT NULL,
   logged TEXT NOT NULL
 );
+
+-- Persönliche Links im Klartext (ab 0.2.6), damit der Admin einen bestehenden Link nochmals verschicken kann.
+-- Geprüft wird der Zugang weiterhin über participants.token_hash. Abruf nur durch den Admin, jeder Abruf im Protokoll.
+CREATE TABLE IF NOT EXISTS links (
+  participant_id TEXT PRIMARY KEY,
+  token          TEXT NOT NULL
+);

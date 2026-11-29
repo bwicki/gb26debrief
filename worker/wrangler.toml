@@ -1,5 +1,5 @@
 # gb26debrief.wicki.aero – Cloudflare Worker (API) mit D1
-# Zugang: persönliche Links (Zufallstoken, in D1 nur als SHA-256). Keine Secrets nötig.
+# Zugang: persönliche Links (Zufallstoken, geprüft über SHA-256; für «Link kopieren» zusätzlich in Tabelle links). Keine Secrets nötig.
 # Logs ausgeschaltet: der Worker speichert keine Anfragedaten (Anonymität, Konzept Kap. 7.5).
 name = "gb26debrief-api"
 main = "src/index.js"

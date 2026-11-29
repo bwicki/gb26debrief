@@ -465,17 +465,25 @@
       const link = CFG.appUrl + '#t=' + A.link.token;
       const t = el('textarea', { value: fill(C.texte.whatsapp, { vorname: p.name.split(' ')[0], link }), style: 'min-height:160px' });
       return el('div', { class: 'linkbox' },
-        el('b', { text: 'Persönlicher Link für ' + p.name + ' – wird nur jetzt angezeigt' }),
+        el('b', { text: A.link.existing ? 'Bestehender Link für ' + p.name + ' – bleibt gültig' : 'Neuer persönlicher Link für ' + p.name }),
         el('code', { text: link }), t,
         el('div', { class: 'row' },
           el('button', { onclick: () => { window.open('https://wa.me/?text=' + encodeURIComponent(t.value), '_blank', 'noopener'); } }, 'In WhatsApp öffnen'),
           el('button', { class: 'sec', onclick: () => navigator.clipboard.writeText(link).then(() => msg('Link kopiert.')) }, 'Link kopieren'),
           el('button', { class: 'sec', onclick: () => navigator.clipboard.writeText(t.value).then(() => msg('Nachricht kopiert.')) }, 'Nachricht kopieren'),
           el('button', { class: 'ghost', onclick: () => { A.link = null; renderAdmin(); } }, 'Schliessen')),
-        el('p', { class: 'note', text: 'Der Text kommt aus «Texte → WhatsApp-Einladung» und lässt sich hier für diese Nachricht anpassen. In WhatsApp wählst du den Kontakt selbst. Ein neuer Link ersetzt den bisherigen.' }));
+        el('p', { class: 'note', text: 'Der Text kommt aus «Texte → WhatsApp-Einladung» und lässt sich hier für diese Nachricht anpassen. In WhatsApp wählst du den Kontakt selbst. Ein neuer Link ersetzt den bisherigen. Wer den Link hat, ist in der App diese Person – nur an sie selbst schicken.' }));
     })() : null;
 
     const mkLink = async p => { try { const t = await API.admin.link(p.id); A.link = { id: p.id, token: t }; await viewAdmin(); window.scrollTo(0, 0); } catch (e) { err(e); } };
+    const cpLink = async p => {                     // bestehenden Link nochmals verschicken, ohne neuen zu erzeugen
+      try {
+        const t = await API.admin.getLink(p.id);
+        let ok = false; try { await navigator.clipboard.writeText(CFG.appUrl + '#t=' + t); ok = true; } catch (e) { /* dann über den Kasten oben */ }
+        A.link = { id: p.id, token: t, existing: true }; await viewAdmin(); window.scrollTo(0, 0);
+        if (ok) msg('Link von ' + p.name + ' kopiert.');
+      } catch (e) { err(e); }
+    };
     const rows = A.list.map(p => {
       const confirm = el('span', { hidden: true },
         el('button', { class: 'danger', onclick: () => mkLink(p) }, 'Ja, neuer Link'),
@@ -487,7 +495,9 @@
         el('td', {}, p.done ? el('span', { class: 'badge g', text: 'abgeschlossen' }) : el('span', { class: 'muted', text: '–' })),
         el('td', {}, el('div', { class: 'row' },
           p.link_state === 'aktiv'
-            ? [el('button', { class: 'sec', onclick: () => { confirm.hidden = false; } }, 'Neuer Link'), confirm,
+            ? [el('button', { class: 'sec', disabled: !p.link_stored, onclick: () => cpLink(p),
+                 title: p.link_stored ? 'Bestehenden Link kopieren und nochmals verschicken' : 'Noch nicht hinterlegt: wird beim nächsten Öffnen durch die Person gespeichert. Sonst «Neuer Link».' }, 'Link kopieren'),
+               el('button', { class: 'sec', onclick: () => { confirm.hidden = false; } }, 'Neuer Link'), confirm,
                el('button', { class: 'ghost', onclick: async () => { try { await API.admin.revoke(p.id); msg('Link von ' + p.name + ' widerrufen.', 'warn'); viewAdmin(); } catch (e) { err(e); } } }, 'Widerrufen')]
             : el('button', { onclick: () => mkLink(p) }, 'Link erstellen'),
           p.rolle === 'admin' ? null : el('button', { class: 'ghost', title: 'Redaktion: Texte, Ablauf und Unterlagen bearbeiten; keine Antworten, keine Links', onclick: async () => {
@@ -505,6 +515,7 @@
         el('div', { class: 'tablewrap' }, el('table', { class: 'grid' },
           el('thead', {}, el('tr', {}, ['Name', 'Link', 'Teile mit Namen', 'Hausaufgabe', ''].map(t => el('th', { text: t })))),
           el('tbody', {}, rows))),
+        el('p', { class: 'note', text: '«Link kopieren» holt den bestehenden Link, ohne ihn zu ersetzen – zum nochmaligen Verschicken. Bei Links von vor dem 29.11.2026 geht das erst, wenn die Person ihren Link einmal geöffnet hat; sonst bleibt nur «Neuer Link». Jeder Abruf steht im Protokoll.' }),
         el('p', { class: 'note', text: 'Anonym abgeschickte Teile erscheinen hier nicht – sie sind keiner Person zugeordnet. Redaktion: bearbeitet unter «Texte» alle Texte und den Ablauf sowie die Unterlagen im gemeinsamen Bereich, sieht aber keine Antworten, keine Links und diese Admin-Seite nicht.' }),
         el('div', { class: 'row' }, tx(nf, 'name', () => {}, 'Name'), tx(nf, 'funktion', () => {}, 'Funktion'), tx(nf, 'team', () => {}, 'Team'),
           el('button', { class: 'sec', onclick: async () => { try { await API.admin.addParticipant(nf); msg(nf.name + ' hinzugefügt.'); viewAdmin(); } catch (e) { err(e); } } }, '+ Person'))),

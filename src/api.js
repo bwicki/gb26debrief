@@ -45,6 +45,7 @@
       addParticipant: o => call('POST', '/api/admin/participants', o),
       patchParticipant: (id, o) => call('PATCH', '/api/admin/participants/' + id, o),
       link: id => call('POST', '/api/admin/participants/' + id + '/link').then(j => j.token),
+      getLink: id => call('GET', '/api/admin/participants/' + id + '/link').then(j => j.token),
       revoke: id => call('POST', '/api/admin/participants/' + id + '/revoke'),
       confidential: () => call('GET', '/api/admin/confidential').then(j => j.items),
       named: () => call('GET', '/api/admin/named').then(j => j.items),

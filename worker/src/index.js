@@ -1,11 +1,14 @@
 // gb26debrief.wicki.aero – API (Cloudflare Worker + D1)
-// Zugang nur mit persönlichem Link: zufälliges Token, in D1 nur als SHA-256 gespeichert.
+// Zugang nur mit persönlichem Link: zufälliges Token, geprüft über den SHA-256-Wert (participants.token_hash).
+// Damit der Admin einen bestehenden Link nochmals verschicken kann, steht das Token zusätzlich in Tabelle «links»
+// (beim Erstellen; bei älteren Links beim nächsten Öffnen durch die Person). Nur der Admin kann es abrufen; jeder
+// Abruf steht im Protokoll.
 // Anonymität: Einträge in «anon» werden ohne Personenkennung, ohne Zeitstempel und ohne IP gespeichert; der Worker
 // schreibt keine Anfragedaten in Logs (Observability in wrangler.toml ausgeschaltet). Anonyme Einträge gibt die API
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.2.5';
+const VERSION = '0.2.6';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 const MAX_DATA = 64 * 1024;
@@ -61,12 +64,12 @@ function data(d) {
 function partOf(p, list) { const x = String(p || '').toUpperCase(); if (!list.includes(x)) throw bad('part', 'Unbekannter Teil'); return x; }
 
 // ---------- Zugang ----------
+const bearer = req => ((req.headers.get('Authorization') || '').match(/^Bearer ([A-Za-z0-9_-]{20,100})$/) || [])[1] || null;
 async function who(req, env) {
-  const h = req.headers.get('Authorization') || '';
-  const m = h.match(/^Bearer ([A-Za-z0-9_-]{20,100})$/);
-  if (!m) throw new HttpError(401, 'auth', 'Kein gültiger Zugang – bitte den persönlichen Link aus der Einladung öffnen');
+  const t = bearer(req);
+  if (!t) throw new HttpError(401, 'auth', 'Kein gültiger Zugang – bitte den persönlichen Link aus der Einladung öffnen');
   const p = await env.DB.prepare('SELECT id, name, funktion, team, is_admin, done FROM participants WHERE token_hash = ? AND link_state = ?')
-    .bind(await sha256(m[1]), 'aktiv').first();
+    .bind(await sha256(t), 'aktiv').first();
   if (!p) throw new HttpError(401, 'auth', 'Dieser Link ist nicht (mehr) gültig – bitte bei Balthasar Wicki einen neuen anfordern');
   return p;
 }
@@ -132,6 +135,9 @@ async function route(req, env, url) {
   if (p === '/api/me' && M === 'GET') {
     const me = await who(req, env);
     await seen(env, me);
+    // Link hinterlegen, falls er vor 0.2.6 erstellt wurde (für «Link kopieren» beim Admin); schreibt nur bei Abweichung
+    await env.DB.prepare('INSERT INTO links (participant_id, token) VALUES (?, ?) ON CONFLICT(participant_id) DO UPDATE SET token = excluded.token WHERE links.token <> excluded.token')
+      .bind(me.id, bearer(req)).run();
     const named = {};
     const rows = await env.DB.prepare('SELECT part, data, updated FROM named WHERE participant_id = ?').bind(me.id).all();
     for (const r of rows.results) named[r.part] = { data: JSON.parse(r.data), updated: r.updated };
@@ -255,8 +261,10 @@ async function route(req, env, url) {
         const np = {}; for (const x of parts.results) (np[x.participant_id] = np[x.participant_id] || []).push(x.part);
         const cf = new Set(conf.results.map(x => x.participant_id));
         const sn = {}; for (const x of (await env.DB.prepare('SELECT participant_id, first, last FROM seen').all()).results) sn[x.participant_id] = x;
+        const lk = new Set((await env.DB.prepare('SELECT participant_id FROM links').all()).results.map(x => x.participant_id));
         return json({ ok: true, participants: r.results.map(x => ({ ...x, is_admin: x.is_admin === 1, rolle: ROLE[x.is_admin] || 'teilnehmer', done: !!x.done, named_parts: (np[x.id] || []).sort(), confidential: cf.has(x.id),
-          first_seen: sn[x.id] ? sn[x.id].first : null, last_seen: sn[x.id] ? sn[x.id].last : null })) });
+          first_seen: sn[x.id] ? sn[x.id].first : null, last_seen: sn[x.id] ? sn[x.id].last : null,
+          link_stored: x.link_state === 'aktiv' && lk.has(x.id) })) });
       }
       if (sub.length === 1 && M === 'POST') {
         const b = await body(req);
@@ -287,12 +295,21 @@ async function route(req, env, url) {
         const t = newToken();
         const r = await env.DB.prepare("UPDATE participants SET token_hash = ?, link_state = 'aktiv' WHERE id = ?").bind(await sha256(t), id).run();
         if (!r.meta.changes) throw new HttpError(404, 'notfound', 'Person nicht gefunden');
+        await env.DB.prepare('INSERT INTO links (participant_id, token) VALUES (?, ?) ON CONFLICT(participant_id) DO UPDATE SET token = excluded.token').bind(id, t).run();
         const n = await env.DB.prepare('SELECT name FROM participants WHERE id = ?').bind(id).first();
         await logEvent(env, 'system', A, `Link für ${n ? n.name : id} erstellt`);
         return json({ ok: true, token: t });
       }
+      if (sub.length === 3 && sub[2] === 'link' && M === 'GET') {       // bestehenden Link nochmals verschicken
+        const r = await env.DB.prepare("SELECT p.name, l.token FROM participants p JOIN links l ON l.participant_id = p.id WHERE p.id = ? AND p.link_state = 'aktiv'").bind(id).first();
+        if (!r || !(await env.DB.prepare('SELECT 1 FROM participants WHERE id = ? AND token_hash = ?').bind(id, await sha256(r.token)).first()))
+          throw new HttpError(404, 'nolink', 'Dieser Link ist nicht hinterlegt – er wird beim nächsten Öffnen durch die Person gespeichert. Sonst «Neuer Link».');
+        await logEvent(env, 'system', A, `Bestehenden Link von ${r.name} abgerufen`);
+        return json({ ok: true, token: r.token });
+      }
       if (sub.length === 3 && sub[2] === 'revoke' && M === 'POST') {
         await env.DB.prepare("UPDATE participants SET token_hash = NULL, link_state = 'widerrufen' WHERE id = ?").bind(id).run();
+        await env.DB.prepare('DELETE FROM links WHERE participant_id = ?').bind(id).run();
         const n = await env.DB.prepare('SELECT name FROM participants WHERE id = ?').bind(id).first();
         await logEvent(env, 'system', A, `Link von ${n ? n.name : id} widerrufen`);
         return json({ ok: true });
