@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.2.4 · README Dok. 261129-05**
+**App 0.2.5 · README Dok. 261129-06**
 
 Hausaufgabe und gemeinsamer Bereich für das Debriefing Gordon Bennett 2026 des Teams SUI-2 am 18.12.2026
 (Universität Bern und Zoom). Zugang nur mit persönlichem Link, den der Admin je Person erstellt und per WhatsApp
@@ -29,7 +29,8 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
 * Symbole A–H im Zweiton-Stil (Linie auf versetztem gelbem Feld, aktiver Teil rötlich), in `src/app.js` (`GLYPH`).
 * Polaroid: Start, Teile A–H und Gemeinsam zeigen oben rechts ein Zufallsbild als schräg aufgelegtes Polaroid, das
   über den Kasten darüber und darunter reicht; dort ist rechts Platz freigehalten, damit es keine Schrift verdeckt.
-  Alle 2.5 Minuten wechselt das Bild mit Überblenden, jedes Mal mit anderem Winkel (2–6°, mindestens 2.5° Unterschied).
+  Das Bild wechselt bei jedem Seitenwechsel (z. B. «weiter» oder Klick auf einen Teil) und sonst alle 2.5 Minuten,
+  mit Überblenden und jedes Mal anderem Winkel (2–6°, mindestens 2.5° Unterschied); das nächste Bild ist vorgeladen.
   Auf dem Handy steht es klein neben dem Titel. Bildlegende = Ort und Aufnahmezeit, nur wo Aufnahmedaten vorliegen.
 * Bilder liegen in D1 (`images`, Base64, 480 × 480 px) und kommen nur über `GET /api/images/:id` mit gültigem Link;
   im öffentlichen Repository liegen keine Fotos. Verwaltung unter `#admin` (Hochladen mit quadratischem Zuschnitt

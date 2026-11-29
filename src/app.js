@@ -140,7 +140,7 @@
   }
 
   // ---------- Polaroid: Zufallsbild, wechselt alle 2.5 Minuten mit Überblenden und neuem Winkel ----------
-  const POL = { list: [], cur: null, rot: 3, urls: new Map() };
+  const POL = { list: [], cur: null, next: null, rot: 3, urls: new Map(), timer: null };
   const POL_MS = 150000;
   const polCap = id => { const x = POL.list.find(i => i.id === id); return x ? x.cap || '' : ''; };
   function polUrl(id) {
@@ -148,7 +148,13 @@
     return POL.urls.get(id);
   }
   function polAngle(prev) { let a; do { a = (2 + Math.random() * 4) * (Math.random() < 0.5 ? -1 : 1); } while (Math.abs(a - prev) < 2.5); return Math.round(a * 10) / 10; }
-  function polPick() { const ids = POL.list.map(x => x.id).filter(x => x !== POL.cur); return ids.length ? ids[Math.floor(Math.random() * ids.length)] : POL.cur; }
+  // Zufall ohne Wiederholung: zuletzt gezeigte Bilder (bis zur Hälfte des Bestands) kommen nicht gleich wieder
+  function polPick() {
+    const keep = Math.floor(POL.list.length / 2), recent = (POL.recent || []).slice(-keep);
+    let ids = POL.list.map(x => x.id).filter(x => x !== POL.cur && !recent.includes(x));
+    if (!ids.length) ids = POL.list.map(x => x.id).filter(x => x !== POL.cur);
+    return ids.length ? ids[Math.floor(Math.random() * ids.length)] : POL.cur;
+  }
   function polStart() { if (POL.list.length && !POL.list.some(x => x.id === POL.cur)) { POL.cur = null; POL.cur = polPick(); POL.rot = polAngle(0); } if (!POL.list.length) POL.cur = null; }
   function polaroid() {
     if (!POL.cur) return null;
@@ -159,12 +165,18 @@
       el('div', { class: 'ph' }, a, b),
       el('figcaption', {}, el('span', { class: 'on', text: polCap(id) }), el('span')));
   }
+  // Neues Bild: alle 2.5 Minuten und bei jedem Seitenwechsel (z. B. «weiter»); das nächste Bild ist schon vorgeladen
+  function polPreload() { if (POL.list.length < 2) return; POL.next = polPick(); polUrl(POL.next).catch(() => {}); }
   async function polNext() {
+    clearInterval(POL.timer); POL.timer = setInterval(polNext, POL_MS);
     if (POL.list.length < 2) return;
-    const id = polPick();
+    const id = POL.next && POL.next !== POL.cur ? POL.next : polPick();
+    POL.next = null;
     let url; try { url = await polUrl(id); } catch (e) { return; }
     await new Promise(r => { const im = new Image(); im.onload = im.onerror = r; im.src = url; });
+    POL.recent = (POL.recent || []).concat(POL.cur).slice(-40);
     POL.cur = id; POL.rot = polAngle(POL.rot);
+    polPreload();
     const fig = document.getElementById('polaroid');
     if (!fig) return;
     const imgs = fig.querySelectorAll('.ph img'), caps = fig.querySelectorAll('figcaption span');
@@ -175,7 +187,7 @@
       fig.style.setProperty('--rot', POL.rot + 'deg');
     });
   }
-  setInterval(polNext, POL_MS);
+  POL.timer = setInterval(polNext, POL_MS);
   // Seitenkopf: Symbol, Titel, Beschreibung, Polaroid (überlappt die Kästen darüber und darunter)
   function titleRow(o) {
     return el('div', { class: 'titlerow' + (o.cls ? ' ' + o.cls : '') },
@@ -767,7 +779,7 @@
     if (!API.token) return gate(C.texte.gate_text);
     try {
       const [j, tx, im] = await Promise.all([API.me(), API.texts().catch(() => null), API.images().catch(() => [])]);
-      POL.list = im || []; polStart();
+      POL.list = im || []; polStart(); polPreload();
       S = { me: j.me, deadline: j.deadline, open: j.open, named: j.named || {}, confidential: j.confidential };
       S.me.editor = !!(S.me.editor || S.me.admin);
       C = merge(DEF, tx && tx.content); TM = (tx && tx.meta) || null; E = null;
@@ -779,7 +791,7 @@
   }
   window.addEventListener('hashchange', () => {
     if (/^#t=/.test(location.hash)) return boot();       // Link in einem offenen Tab eingefügt
-    if (S.me) { route(); window.scrollTo(0, 0); }
+    if (S.me) { route(); window.scrollTo(0, 0); if (document.getElementById('polaroid')) polNext(); }
   });
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   boot();
