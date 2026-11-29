@@ -5,7 +5,7 @@
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.2.2';
+const VERSION = '0.2.3';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 const MAX_DATA = 64 * 1024;
@@ -81,7 +81,7 @@ async function isOpen(env) { const d = await setting(env, 'deadline'); return !d
 async function requireOpen(env) { if (!(await isOpen(env))) throw new HttpError(409, 'closed', 'Die Frist für die Hausaufgabe ist abgelaufen'); }
 
 // ---------- Protokoll ----------
-// kind: 'teilnahme' (Aktivität einer Person) oder 'system' (Änderungen durch Admin und Redaktion)
+// kind: 'teilnahme' (Aktivität einer Person), 'system' (Änderungen durch Admin und Redaktion), 'fehler' (Fehlermeldung der Oberfläche)
 async function logEvent(env, kind, p, txt) {
   await env.DB.prepare('INSERT INTO events (at, kind, pid, name, text) VALUES (?, ?, ?, ?, ?)')
     .bind(new Date().toISOString(), kind, p ? p.id : null, p ? p.name : '', String(txt).slice(0, 500)).run();
@@ -222,6 +222,12 @@ async function route(req, env, url) {
     const d = await env.DB.prepare('SELECT title FROM docs WHERE id = ?').bind(seg[2]).first();
     await env.DB.prepare('DELETE FROM docs WHERE id = ?').bind(seg[2]).run();
     if (d) await logEvent(env, 'system', me, `Unterlage «${d.title}» entfernt`);
+    return json({ ok: true });
+  }
+  if (p === '/api/log' && M === 'POST') {          // Fehlermeldung der Oberfläche ins Protokoll (nie beim anonymen Absenden)
+    const me = await who(req, env);
+    const t = text((await body(req)).text, 300, 'Meldung');
+    if (t) await logEvent(env, 'fehler', me, t);
     return json({ ok: true });
   }
   if (p === '/api/images' && M === 'GET') {

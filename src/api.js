@@ -38,6 +38,7 @@
     texts: () => call('GET', '/api/texts'),
     saveTexts: (content, base, summary) => call('PUT', '/api/texts', { content, base: base || null, summary: summary || '' }),
     images: () => call('GET', '/api/images').then(j => j.images),
+    log: text => call('POST', '/api/log', { text }),
     image,
     admin: {
       participants: () => call('GET', '/api/admin/participants').then(j => j.participants),

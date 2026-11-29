@@ -80,7 +80,8 @@
   // ---------- Meldungen in der Seite (bei Teilen über den Knöpfen): Bestätigungen verschwinden nach 2 s – die Änderung
   // steht im Protokoll; Warnungen und Fehler bleiben stehen und sind kopierbar ----------
   const msgs = el('div', { id: 'msgs', 'aria-live': 'polite' });
-  function msg(text, kind) {
+  function msg(text, kind, nolog) {
+    if (kind === 'err' && !nolog) logError(text);
     const t = new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
     const box = el('div', { class: 'msg ' + (kind || 'ok') },
       el('time', { text: t }), el('div', { class: 'txt', text }),
@@ -90,7 +91,30 @@
     while (msgs.children.length > 4) msgs.firstChild.remove();
     if ((kind || 'ok') === 'ok') setTimeout(() => { box.classList.add('out'); setTimeout(() => box.remove(), 400); }, 2000);
   }
-  const err = e => msg((e && e.message) || String(e), 'err');
+  const err = (e, nolog) => msg((e && e.message) || String(e), 'err', nolog);
+  // Fehlermeldungen ins Protokoll (Warteschlange, falls der Server gerade nicht erreichbar ist); gleiche Meldung höchstens
+  // einmal pro Minute. Fehler beim anonymen Absenden werden nicht gemeldet.
+  const LOGQ = [], lastLog = {};
+  let logT = null;
+  function logError(text) {
+    if (!API.token || !S.me) return;
+    const now = Date.now();
+    if (lastLog[text] && now - lastLog[text] < 60000) return;
+    lastLog[text] = now;
+    LOGQ.push(String(text).slice(0, 300));
+    if (LOGQ.length > 20) LOGQ.shift();
+    flushLog();
+  }
+  async function flushLog() {
+    clearTimeout(logT);
+    while (LOGQ.length) {
+      try { await API.log(LOGQ[0]); LOGQ.shift(); }
+      catch (e) {
+        if (e.status) { LOGQ.shift(); continue; }       // vom Server abgelehnt: verwerfen
+        logT = setTimeout(flushLog, 60000); return;     // nicht erreichbar: später nochmals
+      }
+    }
+  }
 
   // ---------- Teile ----------
   const PART_IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
@@ -283,7 +307,7 @@
               if (S.named[id]) { await API.deleteNamed(id); delete S.named[id]; }
               LS.set(key(id, 'sent'), new Date().toISOString().slice(0, 10)); LS.del(key(id, 'draft'));
               msg('Teil ' + id + ' anonym abgeschickt.'); rerender();
-            } catch (e) { err(e); }
+            } catch (e) { err(e, true); }
           } }, 'Ja, anonym abschicken'),
           el('button', { class: 'sec', onclick: () => { confirmBox.hidden = true; } }, 'Abbrechen'));
         actions.append(confirmBox, el('button', { onclick: () => { confirmBox.hidden = false; } }, 'Anonym abschicken'));
@@ -585,7 +609,7 @@
         el('p', { class: 'note', text: '«Aktiv» heisst: Seite mit dem persönlichen Link geöffnet. Anonym abgeschickte Teile erscheinen hier nicht und werden nicht protokolliert – wer nur anonym abgibt, meldet sich am besten mit «Hausaufgabe abgeschlossen».' })),
       el('div', { class: 'card stack' },
         el('div', { class: 'spread' }, el('h2', { text: 'Ereignisse und Systemmeldungen' }),
-          el('div', { class: 'row' }, el('div', { class: 'seg' }, seg('alle', 'Alle'), seg('teilnahme', 'Teilnehmende'), seg('system', 'System')),
+          el('div', { class: 'row' }, el('div', { class: 'seg' }, seg('alle', 'Alle'), seg('teilnahme', 'Teilnehmende'), seg('system', 'System'), seg('fehler', 'Fehler')),
             el('button', { class: 'ghost', onclick: () => navigator.clipboard.writeText(copyText).then(() => msg('Liste kopiert.')) }, 'Liste kopieren'))),
         shown.length ? el('div', {}, shown.map(e => el('div', { class: 'ev ' + e.kind }, el('time', { text: when(e.at) }), el('span', { class: 'who', text: e.name || (e.kind === 'system' ? 'System' : '–') }), el('span', { text: e.text }))))
           : el('p', { class: 'note', text: 'Noch keine Einträge.' }),
