@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.2.3 · README Dok. 261129-04**
+**App 0.2.4 · README Dok. 261129-05**
 
 Hausaufgabe und gemeinsamer Bereich für das Debriefing Gordon Bennett 2026 des Teams SUI-2 am 18.12.2026
 (Universität Bern und Zoom). Zugang nur mit persönlichem Link, den der Admin je Person erstellt und per WhatsApp
@@ -9,7 +9,9 @@ versendet. Grundlage: Konzept v1.2 (Dropbox «047 Debriefing GB26\01_Konzept»).
 **Live:** https://gb26debrief.wicki.aero · **Repository:** https://github.com/bwicki/gb26debrief
 **Stack:** HTML/CSS/JS ohne Build-Schritt (GitHub Pages aus dem Repository-Stamm), Cloudflare Worker
 `gb26debrief-api` mit D1 `gb26debrief`, IBM Plex. Gestaltung wie krt2.wicki.aero / analyze.wicki.aero; oben links
-das Logo Gas Balloon Team Switzerland (`img/logo-gbts.png`), rechts das Wicki-Partners-Ballonteam-Logo.
+das Logo Gas Balloon Team Switzerland (`img/logo-gbts.png`), rechts das Wicki-Partners-Ballonteam-Logo. Favicon und
+Vorschaubild beim Teilen (WhatsApp: `og:*`-Tags in `index.html`, `img/og-gb26.jpg`, 1200 × 630, 77 KB) zeigen das
+GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebookexternalhit zu.
 
 ## Seiten
 

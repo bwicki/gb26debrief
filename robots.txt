@@ -1,2 +1,9 @@
+# Keine Suchmaschinen; Vorschau beim Teilen in WhatsApp und Facebook erlaubt
+User-agent: WhatsApp
+Allow: /
+
+User-agent: facebookexternalhit
+Allow: /
+
 User-agent: *
 Disallow: /
