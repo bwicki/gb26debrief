@@ -57,10 +57,12 @@ input[type=text],input[type=datetime-local],select,textarea{font:inherit;font-si
 textarea{width:100%;min-height:72px;resize:vertical;line-height:1.4}
 label{display:inline-flex;align-items:center;gap:6px}
 input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(--primary)}
-.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:8px;overflow:hidden;font-size:13px;min-width:max-content}   /* nie zusammenquetschen (sonst verschwindet die zweite Wahl unter dem Nachbarfeld) */
 .seg button{font:inherit;padding:6px 12px;border:0;border-radius:0;background:var(--surface);color:var(--text);min-height:34px}
 .seg button:hover{background:var(--hair);color:var(--text)}
 .seg button[aria-pressed=true]{background:var(--text);color:#fff}
+.seg button.g[aria-pressed=true]{background:var(--green)}
+.seg button.r[aria-pressed=true]{background:var(--red)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);min-height:30px}
 .chip:hover{background:var(--hair);color:var(--text)}
@@ -92,8 +94,9 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(-
 .rate button{min-width:38px;justify-content:center;background:var(--surface);color:var(--text);border-color:var(--border-strong);padding:6px 8px}
 .rate button:hover{background:var(--hair);color:var(--text)}
 .rate button[aria-pressed=true]{background:var(--text);border-color:var(--text);color:#fff}
-.item{display:grid;grid-template-columns:auto auto 1fr auto;gap:8px;align-items:start;padding:10px;border:1px solid var(--border);border-radius:10px;background:#fbfcfd}
+.item{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:8px;align-items:start;padding:10px;border:1px solid var(--border);border-radius:10px;background:#fbfcfd}
 .item textarea{min-height:56px}
+.item select{max-width:260px}
 @media (max-width:720px){.item{grid-template-columns:1fr}}
 .mode{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--hair)}
 .locked{padding:12px;border-radius:10px;background:var(--ok-bg);border:1px solid var(--ok-bd);color:var(--ok-fg)}

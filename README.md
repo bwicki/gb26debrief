@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.2.6 · README Dok. 261129-07**
+**App 0.2.7 · README Dok. 261129-08**
 
 Hausaufgabe und gemeinsamer Bereich für das Debriefing Gordon Bennett 2026 des Teams SUI-2 am 18.12.2026
 (Universität Bern und Zoom). Zugang nur mit persönlichem Link, den der Admin je Person erstellt und per WhatsApp
@@ -18,7 +18,7 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
 | Seite | Inhalt | Stand |
 |---|---|---|
 | `#start` | Übersicht, Status der Teile A–H, «Hausaufgabe abgeschlossen», Regeln zur Anonymität, Hinweis zum Protokoll | 0.2.0 |
-| `#teil-A` … `#teil-H` | Hausaufgabe: A Person & Funktion, B Gesamtteam, C Zeitstrahl, D Fachbereich, E Retrospektive, F Runbooks, G Ausblick GB27, H vertraulich | 0.2.0 |
+| `#teil-A` … `#teil-H` | Hausaufgabe: A Person & Funktion, B Gesamtteam, C Zeitstrahl, D Fachbereich, E Retrospektive, F Runbooks, G Ausblick GB27, H vertraulich | 0.2.7 |
 | `#gemeinsam` | Unterlagen (Admin und Redaktion fügen hinzu und entfernen), Ablauf 18.12.; Ergebnisse ab 15.12. und Live-Ansicht am 18.12. folgen | 0.2.0 |
 | `#admin` | Teilnehmende, Rolle Redaktion, persönliche Links (WhatsApp, Kopieren, bestehenden Link nochmals verschicken, Widerrufen), Frist, Auswertung als JSON, Bilder für das Polaroid | 0.2.6 |
 | `#protokoll` | nur Admin: Stand je Person (Link erstmals geöffnet, zuletzt aktiv, Teile mit Namen, abgeschlossen), «Erinnern» per WhatsApp, Ereignisse und Systemmeldungen | 0.2.0 |
@@ -26,6 +26,9 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
 
 ## Gestaltung
 
+* Teil C: Wahl grün/rot farbig (grün/rot gefüllt). Umschalter (`.seg`) werden nie zusammengequetscht – vor 0.2.7
+  rutschte «rot» in schmalen Fenstern (Firefox schon bei üblicher Breite) unter das Feld «Zeitpunkt» und war nicht
+  anklickbar.
 * Symbole A–H im Zweiton-Stil (Linie auf versetztem gelbem Feld, aktiver Teil rötlich), in `src/app.js` (`GLYPH`).
 * Polaroid: Start, Teile A–H und Gemeinsam zeigen oben rechts ein Zufallsbild als schräg aufgelegtes Polaroid, das
   über den Kasten darüber und darunter reicht; dort ist rechts Platz freigehalten, damit es keine Schrift verdeckt.
@@ -89,6 +92,9 @@ dort nicht ändern.
   «Link kopieren» nochmals verschicken kann, ohne einen neuen zu erzeugen (`GET /api/admin/participants/:id/link`,
   nur Admin, jeder Abruf als `system` im Protokoll). Neue Links werden beim Erstellen hinterlegt, ältere beim
   nächsten Öffnen durch die Person (`GET /api/me`).
+* Öffnet jemand, der als Admin oder Redaktion angemeldet ist, im selben Browser einen fremden Link, fragt die App
+  zuerst («Als Admin bleiben» / «Link übernehmen»). Der Browser merkt sich nur einen Link; ohne Rückfrage war man
+  danach nicht mehr Admin (0.2.7).
 * Folge: Wer den Link einer Person hat, ist in der App diese Person – also auch der Admin. Auf die Anonymität hat
   das keinen Einfluss: `anon` enthält keine Personenkennung, der Link führt nicht zu anonymen Einträgen.
 

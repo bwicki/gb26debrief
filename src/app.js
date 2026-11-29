@@ -367,8 +367,8 @@
         d.marken.map((m, i) => el('div', { class: 'item' },
           sel(m.phase, ph, v => { m.phase = v; save(); }),
           el('div', { class: 'seg' },
-            el('button', { 'aria-pressed': m.farbe === 'g' ? 'true' : 'false', onclick: () => { m.farbe = 'g'; save(); rr(); } }, 'grün'),
-            el('button', { 'aria-pressed': m.farbe === 'r' ? 'true' : 'false', onclick: () => { m.farbe = 'r'; save(); rr(); } }, 'rot')),
+            el('button', { class: 'g', 'aria-pressed': m.farbe === 'g' ? 'true' : 'false', onclick: () => { m.farbe = 'g'; save(); rr(); } }, 'grün'),
+            el('button', { class: 'r', 'aria-pressed': m.farbe === 'r' ? 'true' : 'false', onclick: () => { m.farbe = 'r'; save(); rr(); } }, 'rot')),
           el('div', { class: 'stack' }, tx(m, 'zeit', save, 'Zeitpunkt (optional, z. B. 30.08. 14:00)'), ta(m, 'text', save, 'Ein Satz: was lief gut oder schlecht?')),
           el('button', { class: 'ghost', title: 'Entfernen', onclick: () => { d.marken.splice(i, 1); save(); rr(); } }, '✕'))),
         el('div', {}, el('button', { class: 'sec', onclick: () => { d.marken.push({ phase: (ph[0] || {}).id, farbe: 'g', zeit: '', text: '' }); save(); rr(); } }, '+ Markierung')));
@@ -774,6 +774,17 @@
       el('p', { text: text }),
       el('p', { class: 'note', text: C.texte.gate_hinweis }))));
   }
+  function switchGate(cur, t) {
+    const rolle = cur.admin ? 'Admin' : 'Redaktion';
+    app.replaceChildren(el('main', {}, el('div', { class: 'card stack gate' },
+      el('div', { class: 'logo' }, el('img', { src: './img/logo.png', alt: 'Wicki Partners Ballonteam' })),
+      el('h1', { text: 'Anderer Link' }),
+      el('p', { text: `Du bist in diesem Browser als ${cur.name} (${rolle}) angemeldet. Der geöffnete Link gehört einer anderen Person.` }),
+      el('p', { text: `Übernimmst du ihn, bist du hier nicht mehr ${rolle} – zurück kommst du nur mit deinem eigenen Link. Zum Testen den fremden Link besser in einem privaten Fenster öffnen.` }),
+      el('div', { class: 'row' },
+        el('button', { onclick: () => { location.hash = cur.admin ? '#admin' : '#start'; boot(); } }, 'Als ' + rolle + ' bleiben'),
+        el('button', { class: 'danger', onclick: () => { API.setToken(t); boot(); } }, 'Link übernehmen')))));
+  }
   function route() {
     if (!S.me) return;
     const h = (location.hash || '#start').slice(1);
@@ -786,7 +797,14 @@
   }
   async function boot() {
     const m = location.hash.match(/^#t=([A-Za-z0-9_-]{20,100})$/);
-    if (m) { API.setToken(m[1]); history.replaceState(null, '', location.pathname + '#start'); }
+    if (m) {
+      history.replaceState(null, '', location.pathname + '#start');
+      if (API.token && API.token !== m[1]) {           // als Admin oder Redaktion angemeldet und fremden Link geöffnet: zuerst fragen
+        let cur = null; try { cur = (await API.me()).me; } catch (e) { /* bisheriger Link ungültig: einfach wechseln */ }
+        if (cur && (cur.admin || cur.editor)) return switchGate(cur, m[1]);
+      }
+      API.setToken(m[1]);
+    }
     if (!API.token) return gate(C.texte.gate_text);
     try {
       const [j, tx, im] = await Promise.all([API.me(), API.texts().catch(() => null), API.images().catch(() => [])]);
