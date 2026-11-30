@@ -1,4 +1,4 @@
-/* gb26debrief.wicki.aero – Oberfläche. Seiten: #start, #teil-A … #teil-H, #gemeinsam, #admin, #texte.
+/* gb26debrief.wicki.aero – Oberfläche. Seiten: #start, #teil-A … #teil-H (persönliche Vorbereitung), #gemeinsam (Links und Infos zum Debriefing), #admin, #texte.
    Entwürfe bleiben im Browser (localStorage, je Person), bis sie gespeichert oder anonym abgeschickt sind.
    Texte und Listen: Standard in src/content.js, Änderungen des Admins aus der API (gehen vor). Antworten hängen an
    den Kennungen (id) der Einträge, nicht am Wortlaut. */
@@ -215,14 +215,14 @@
 
   // ---------- Rahmen ----------
   function shell(active, ...content) {
-    const nav = [['start', 'Start'], ['teil-A', 'Hausaufgabe'], ['gemeinsam', 'Gemeinsam']];
+    const nav = [['start', 'Start'], ['teil-A', 'Persönliche Vorbereitung'], ['gemeinsam', 'Links und Infos zum Debriefing']];
     if (S.me.admin) nav.push(['admin', 'Admin'], ['protokoll', 'Protokoll']);
     if (S.me.editor) nav.push(['texte', 'Texte']);
     if (!content.flat(Infinity).includes(msgs)) content.unshift(msgs);
     app.replaceChildren(
       el('header', { class: 'top' },
         el('div', { class: 'brand' }, el('img', { src: './img/logo-gbts.png', alt: 'Gas Balloon Team Switzerland' }),
-          el('div', { class: 'bt' }, el('strong', { text: 'Debriefing GB26' }), el('span', { class: 'sub', text: 'Team SUI-2 · Hausaufgabe und gemeinsamer Bereich' }))),
+          el('div', { class: 'bt' }, el('strong', { text: 'Debriefing GB26' }), el('span', { class: 'sub', text: 'Team SUI-2 · Persönliche Vorbereitung, Links und Infos' }))),
         el('nav', { class: 'main' }, nav.map(([h, t]) => el('a', { href: '#' + h, 'aria-current': (active === h || (h === 'teil-A' && active.startsWith('teil-'))) ? 'page' : null, text: t }))),
         el('div', { class: 'top-right' },
           el('div', { class: 'who' }, S.me.name, el('br'), el('span', { class: 'small', text: S.open ? 'Frist ' + deadlineText() : 'Frist abgelaufen' })),
@@ -231,7 +231,7 @@
     document.body.classList.toggle('haspol', !!document.getElementById('polaroid'));
   }
   function stepsNav(cur, card) {
-    const nav = el('nav', { class: 'steps', 'aria-label': 'Teile der Hausaufgabe' }, PART_IDS.map(id => {
+    const nav = el('nav', { class: 'steps', 'aria-label': 'Teile der persönlichen Vorbereitung' }, PART_IDS.map(id => {
       const [c, st] = partStatus(id);
       return el('a', { href: '#teil-' + id, class: c, 'aria-current': id === cur ? 'page' : null },
         el('span', { class: 'ic' }, icon(id, 22, id === cur), el('b', { text: id })), el('span', { text: P(id).t }), el('span', { class: 'st', text: st }));
@@ -250,12 +250,12 @@
         el('p', { text: fill(T.start_ziel) }),
         el('p', {}, el('b', { text: fill(T.start_frist) }))),
       el('div', { class: 'card stack' },
-        el('h2', { text: 'Hausaufgabe' }), stepsNav(null),
+        el('h2', { text: 'Persönliche Vorbereitung' }), stepsNav(null),
         el('div', { class: 'row' },
           el('a', { class: 'btn', href: '#teil-' + nextOpenPart() }, 'Weiterarbeiten'),
           S.me.done
             ? el('button', { class: 'sec', onclick: () => setDone(false) }, '✓ Als abgeschlossen gemeldet – rückgängig')
-            : el('button', { class: 'sec', onclick: () => setDone(true) }, 'Hausaufgabe als abgeschlossen melden'))),
+            : el('button', { class: 'sec', onclick: () => setDone(true) }, 'Persönliche Vorbereitung als abgeschlossen melden'))),
       el('div', { class: 'card stack' },
         el('h2', { text: fill(T.anon_titel) }),
         el('ul', {}, String(T.anon_regeln || '').split('\n').filter(s => s.trim()).map(s => el('li', { text: fill(s) })),
@@ -426,7 +426,7 @@
 
   // ---------- Gemeinsam ----------
   async function viewShared() {
-    shell('gemeinsam', el('h1', { text: 'Gemeinsamer Bereich' }), el('div', { class: 'card', text: 'Wird geladen …' }));
+    shell('gemeinsam', el('h1', { text: 'Links und Infos zum Debriefing' }), el('div', { class: 'card', text: 'Wird geladen …' }));
     let docs = [];
     try { docs = await API.docs(); } catch (e) { err(e); }
     const ed = S.me.editor;   // Admin und Redaktion: Unterlagen hinzufügen und entfernen
@@ -437,7 +437,7 @@
       return el('span', {}, el('button', { class: 'ghost', onclick: () => { ok.hidden = false; } }, 'entfernen'), ok);
     };
     const nd = { title: '', url: '', body: '' };
-    shell('gemeinsam', titleRow({ title: 'Gemeinsamer Bereich', cls: 'start short' }),
+    shell('gemeinsam', titleRow({ title: 'Links und Infos zum Debriefing', cls: 'start short' }),
       el('div', { class: 'card stack pol-next' }, el('h2', { text: 'Unterlagen' }),
         docs.length ? el('ul', {}, docs.map(x => el('li', {}, x.url ? el('a', { href: x.url, target: '_blank', rel: 'noopener', text: x.title }) : el('b', { text: x.title }), ed ? [' ', rmBtn(x)] : null, x.body ? el('div', { class: 'small', style: 'white-space:pre-wrap', text: x.body }) : null)))
           : el('p', { class: 'note', text: 'Noch keine Unterlagen.' }),
@@ -513,10 +513,10 @@
       el('div', { class: 'card stack' },
         el('div', { class: 'spread' }, el('h2', { text: 'Teilnehmende' }), el('span', { class: 'small muted', text: `${A.list.length} Personen · ${activeN} Links aktiv · ${doneN} abgeschlossen` })),
         el('div', { class: 'tablewrap' }, el('table', { class: 'grid' },
-          el('thead', {}, el('tr', {}, ['Name', 'Link', 'Teile mit Namen', 'Hausaufgabe', ''].map(t => el('th', { text: t })))),
+          el('thead', {}, el('tr', {}, ['Name', 'Link', 'Teile mit Namen', 'Vorbereitung', ''].map(t => el('th', { text: t })))),
           el('tbody', {}, rows))),
         el('p', { class: 'note', text: '«Link kopieren» holt den bestehenden Link, ohne ihn zu ersetzen – zum nochmaligen Verschicken. Bei Links von vor dem 29.11.2026 geht das erst, wenn die Person ihren Link einmal geöffnet hat; sonst bleibt nur «Neuer Link». Jeder Abruf steht im Protokoll.' }),
-        el('p', { class: 'note', text: 'Anonym abgeschickte Teile erscheinen hier nicht – sie sind keiner Person zugeordnet. Redaktion: bearbeitet unter «Texte» alle Texte und den Ablauf sowie die Unterlagen im gemeinsamen Bereich, sieht aber keine Antworten, keine Links und diese Admin-Seite nicht.' }),
+        el('p', { class: 'note', text: 'Anonym abgeschickte Teile erscheinen hier nicht – sie sind keiner Person zugeordnet. Redaktion: bearbeitet unter «Texte» alle Texte und den Ablauf sowie die Unterlagen unter «Links und Infos zum Debriefing», sieht aber keine Antworten, keine Links und diese Admin-Seite nicht.' }),
         el('div', { class: 'row' }, tx(nf, 'name', () => {}, 'Name'), tx(nf, 'funktion', () => {}, 'Funktion'), tx(nf, 'team', () => {}, 'Team'),
           el('button', { class: 'sec', onclick: async () => { try { await API.admin.addParticipant(nf); msg(nf.name + ' hinzugefügt.'); viewAdmin(); } catch (e) { err(e); } } }, '+ Person'))),
       el('div', { class: 'card stack' }, el('h2', { text: 'Frist' }),
@@ -535,7 +535,7 @@
         el('p', { class: 'note', text: 'Liegt eine «bildlegenden.json» bei (Dateiname → Kennung, Reihenfolge, Bildlegende), übernimmt die App die Legenden; ein Bild mit gleicher Kennung wird ersetzt.' }),
         el('div', { id: 'imgsadmin' })),
       el('div', { class: 'card stack' }, el('h2', { text: 'Unterlagen' }),
-        el('p', { class: 'note' }, 'Unterlagen fügen Admin und Redaktion direkt im ', el('a', { href: '#gemeinsam', text: 'gemeinsamen Bereich' }), ' hinzu oder entfernen sie dort.')));
+        el('p', { class: 'note' }, 'Unterlagen fügen Admin und Redaktion direkt unter ', el('a', { href: '#gemeinsam', text: '«Links und Infos zum Debriefing»' }), ' hinzu oder entfernen sie dort.')));
     imagesAdmin();
   }
   async function imagesAdmin() {
@@ -639,7 +639,7 @@
         el('div', { class: 'tablewrap' }, el('table', { class: 'grid' },
           el('thead', {}, el('tr', {}, ['Name', 'Stand', 'Link erstmals geöffnet', 'Zuletzt aktiv', 'Teile mit Namen', ''].map(t => el('th', { text: t })))),
           el('tbody', {}, rows))),
-        el('p', { class: 'note', text: '«Aktiv» heisst: Seite mit dem persönlichen Link geöffnet. Anonym abgeschickte Teile erscheinen hier nicht und werden nicht protokolliert – wer nur anonym abgibt, meldet sich am besten mit «Hausaufgabe abgeschlossen».' })),
+        el('p', { class: 'note', text: '«Aktiv» heisst: Seite mit dem persönlichen Link geöffnet. Anonym abgeschickte Teile erscheinen hier nicht und werden nicht protokolliert – wer nur anonym abgibt, meldet sich am besten mit «Persönliche Vorbereitung als abgeschlossen melden».' })),
       el('div', { class: 'card stack' },
         el('div', { class: 'spread' }, el('h2', { text: 'Ereignisse und Systemmeldungen' }),
           el('div', { class: 'row' }, el('div', { class: 'seg' }, seg('alle', 'Alle'), seg('teilnahme', 'Teilnehmende'), seg('system', 'System'), seg('fehler', 'Fehler')),
@@ -727,7 +727,7 @@
         fT(T, 'termin', 'Termin'), fT(T, 'start_titel', 'Begrüssung'), fT(T, 'start_ziel', 'Ziel', true), fT(T, 'start_frist', 'Hinweis zur Frist', true),
         fT(T, 'anon_titel', 'Titel Anonymität'), fT(T, 'anon_regeln', 'Regeln zur Anonymität', 'big', 'Eine Regel pro Zeile.'),
         fT(T, 'protokoll_hinweis', 'Hinweis zum Protokoll (Startseite, unter den Regeln)', true),
-        fT(T, 'gemeinsam_ergebnisse', 'Gemeinsamer Bereich: Hinweis zu Ergebnissen und Live-Ansicht', true),
+        fT(T, 'gemeinsam_ergebnisse', 'Links und Infos zum Debriefing: Hinweis zu Ergebnissen und Live-Ansicht', true),
         fT(T, 'gate_text', 'Zugangsseite ohne Link'), fT(T, 'gate_hinweis', 'Zugangsseite: Hinweis', true)),
       sec('WhatsApp-Texte', null, fT(T, 'whatsapp', 'Einladung mit Link', 'big', 'Platzhalter {vorname} und {link} werden beim Erstellen des Links ersetzt.'),
         fT(T, 'erinnerung', 'Erinnerung (Protokoll → «Erinnern»)', 'big', 'Platzhalter {vorname} und {frist}. Den Link kennt die App nachträglich nicht mehr.'),
@@ -762,7 +762,7 @@
         fT(E.h, 'rolle_frage', 'Frage Wunschrolle'),
         fT(E.h, 'verf_frage', 'Frage Verfügbarkeit'), items(E.h.verf, [{ k: 't', l: 'Antwort' }], { add: () => ({ id: nid('v_'), t: '' }) }), fT(E.h, 'verf_ph', 'Feld Ergänzung'),
         fT(E.h, 'trainings_frage', 'Frage Trainings'), fT(E.h, 'voraus_frage', 'Frage Voraussetzungen'), fT(E.h, 'anliegen_frage', 'Frage Anliegen')),
-      sec('Gemeinsam: Ablauf 18.12.', reset('ablauf'), items(E.ablauf, [{ k: 'z', l: 'Zeit', w: '120px' }, { k: 't', l: 'Programmpunkt' }], { remove: true, showId: false, add: () => ({ z: '', t: '' }) })));
+      sec('Links und Infos zum Debriefing: Ablauf 18.12.', reset('ablauf'), items(E.ablauf, [{ k: 'z', l: 'Zeit', w: '120px' }, { k: 't', l: 'Programmpunkt' }], { remove: true, showId: false, add: () => ({ z: '', t: '' }) })));
   }
 
   const SECTION = { teile: 'Teile A–H', a: 'Teil A', funktionen: 'Funktionen', felder: 'Teil B: Themenfelder', phasen: 'Teil C: Phasen', bezugspunkte: 'Teil C: Bezugspunkte',

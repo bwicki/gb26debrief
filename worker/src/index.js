@@ -8,7 +8,7 @@
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.2.8';
+const VERSION = '0.2.9';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 const MAX_DATA = 64 * 1024;
@@ -81,7 +81,7 @@ const zurich = iso => new Date(iso).toLocaleString('de-CH', { timeZone: 'Europe/
 
 async function setting(env, k) { const r = await env.DB.prepare('SELECT v FROM settings WHERE k = ?').bind(k).first(); return r ? r.v : null; }
 async function isOpen(env) { const d = await setting(env, 'deadline'); return !d || Date.now() <= Date.parse(d); }
-async function requireOpen(env) { if (!(await isOpen(env))) throw new HttpError(409, 'closed', 'Die Frist für die Hausaufgabe ist abgelaufen'); }
+async function requireOpen(env) { if (!(await isOpen(env))) throw new HttpError(409, 'closed', 'Die Frist für die persönliche Vorbereitung ist abgelaufen'); }
 
 // ---------- Protokoll ----------
 // kind: 'teilnahme' (Aktivität einer Person), 'system' (Änderungen durch Admin und Redaktion), 'fehler' (Fehlermeldung der Oberfläche)
@@ -180,7 +180,7 @@ async function route(req, env, url) {
     const me = await who(req, env);
     const b = await body(req);
     await env.DB.prepare('UPDATE participants SET done = ? WHERE id = ?').bind(b.done ? 1 : 0, me.id).run();
-    await logEvent(env, 'teilnahme', me, b.done ? 'Hausaufgabe als abgeschlossen gemeldet' : 'Abschlussmeldung zurückgenommen');
+    await logEvent(env, 'teilnahme', me, b.done ? 'Persönliche Vorbereitung als abgeschlossen gemeldet' : 'Abschlussmeldung zurückgenommen');
     return json({ ok: true, done: !!b.done });
   }
   if (p === '/api/texts' && M === 'GET') {
@@ -217,7 +217,7 @@ async function route(req, env, url) {
     const r = await env.DB.prepare('SELECT id, title, url, body FROM docs ORDER BY sort, created').all();
     return json({ ok: true, docs: r.results });
   }
-  // Unterlagen im gemeinsamen Bereich: Admin und Redaktion
+  // Unterlagen unter «Links und Infos zum Debriefing»: Admin und Redaktion
   if (p === '/api/docs' && M === 'POST') {
     const me = await editor(req, env); const b = await body(req); const id = await addDoc(env, b);
     await logEvent(env, 'system', me, `Unterlage «${text(b.title, 200, 'Titel')}» hinzugefügt`);

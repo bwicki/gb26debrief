@@ -1,8 +1,11 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.2.8 · README Dok. 261130-01**
+**App 0.2.9 · README Dok. 261130-02**
 
-Hausaufgabe und gemeinsamer Bereich für das Debriefing Gordon Bennett 2026 des Teams SUI-2 am 18.12.2026
+Begriffe ab 0.2.9: «Persönliche Vorbereitung» (vorher «Hausaufgabe») und «Links und Infos zum Debriefing» (vorher
+«Gemeinsam»); die Adresse `#gemeinsam` bleibt, damit bestehende Links funktionieren.
+
+Persönliche Vorbereitung sowie Links und Infos für das Debriefing Gordon Bennett 2026 des Teams SUI-2 am 18.12.2026
 (Universität Bern und Zoom). Zugang nur mit persönlichem Link, den der Admin je Person erstellt und per WhatsApp
 versendet. Grundlage: Konzept v1.2 (Dropbox «047 Debriefing GB26\01_Konzept»).
 
@@ -17,9 +20,9 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
 
 | Seite | Inhalt | Stand |
 |---|---|---|
-| `#start` | Übersicht, Status der Teile A–H, «Hausaufgabe abgeschlossen», Regeln zur Anonymität, Hinweis zum Protokoll | 0.2.0 |
-| `#teil-A` … `#teil-H` | Hausaufgabe: A Person & Funktion, B Gesamtteam, C Zeitstrahl, D Fachbereich, E Retrospektive, F Runbooks, G Ausblick GB27, H vertraulich | 0.2.7 |
-| `#gemeinsam` | Unterlagen (Admin und Redaktion fügen hinzu und entfernen), Ablauf 18.12.; Ergebnisse ab 15.12. und Live-Ansicht am 18.12. folgen | 0.2.0 |
+| `#start` | Übersicht, Status der Teile A–H, «Persönliche Vorbereitung als abgeschlossen melden», Regeln zur Anonymität, Hinweis zum Protokoll | 0.2.9 |
+| `#teil-A` … `#teil-H` | Persönliche Vorbereitung: A Person & Funktion, B Gesamtteam, C Zeitstrahl, D Fachbereich, E Retrospektive, F Runbooks, G Ausblick GB27, H vertraulich | 0.2.7 |
+| `#gemeinsam` | «Links und Infos zum Debriefing» (bis 0.2.8 «Gemeinsam»): Unterlagen (Admin und Redaktion fügen hinzu und entfernen), Ablauf 18.12.; Ergebnisse ab 15.12. und Live-Ansicht am 18.12. folgen | 0.2.9 |
 | `#admin` | Teilnehmende, Rolle Redaktion, persönliche Links (WhatsApp, Kopieren, bestehenden Link nochmals verschicken, Widerrufen), Frist, Auswertung als JSON, Bilder für das Polaroid | 0.2.6 |
 | `#protokoll` | nur Admin: Stand je Person (Link erstmals geöffnet, zuletzt aktiv, Teile mit Namen, abgeschlossen), «Erinnern» per WhatsApp, Ereignisse und Systemmeldungen. Stand nach Kalendertagen: heute / gestern / vorgestern / diese Woche / letzte Woche / vor n Wochen aktiv (Woche Montag–Sonntag, Ortszeit); ab 4 Tagen gelb | 0.2.8 |
 | `#texte` | Admin und Redaktion: alle Texte und Listen der Oberfläche bearbeiten | 0.1.2 |
@@ -30,7 +33,7 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
   rutschte «rot» in schmalen Fenstern (Firefox schon bei üblicher Breite) unter das Feld «Zeitpunkt» und war nicht
   anklickbar.
 * Symbole A–H im Zweiton-Stil (Linie auf versetztem gelbem Feld, aktiver Teil rötlich), in `src/app.js` (`GLYPH`).
-* Polaroid: Start, Teile A–H und Gemeinsam zeigen oben rechts ein Zufallsbild als schräg aufgelegtes Polaroid, das
+* Polaroid: Start, Teile A–H und «Links und Infos» zeigen oben rechts ein Zufallsbild als schräg aufgelegtes Polaroid, das
   über den Kasten darüber und darunter reicht; dort ist rechts Platz freigehalten, damit es keine Schrift verdeckt.
   Das Bild wechselt bei jedem Seitenwechsel (z. B. «weiter» oder Klick auf einen Teil) und sonst alle 2.5 Minuten,
   mit Überblenden und jedes Mal anderem Winkel (2–6°, mindestens 2.5° Unterschied); das nächste Bild ist vorgeladen.
@@ -60,8 +63,8 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
 | Rolle | `participants.is_admin` | darf |
 |---|---|---|
 | Admin | 1 | alles: Teilnehmende, Links, Frist, Auswertung (auch Teil H), Unterlagen, Texte |
-| Redaktion | 2 | Hausaufgabe wie alle, dazu `#texte` (alle Texte, Listen, Ablauf) und Unterlagen im gemeinsamen Bereich (`POST /api/docs`, `DELETE /api/docs/:id`); keine Antworten, keine Links, keine Admin-Seite |
-| Teilnehmende | 0 | eigene Hausaufgabe, gemeinsamer Bereich |
+| Redaktion | 2 | persönliche Vorbereitung wie alle, dazu `#texte` (alle Texte, Listen, Ablauf) und Unterlagen unter «Links und Infos zum Debriefing» (`POST /api/docs`, `DELETE /api/docs/:id`); keine Antworten, keine Links, keine Admin-Seite |
+| Teilnehmende | 0 | eigene persönliche Vorbereitung, «Links und Infos zum Debriefing» |
 
 Die Redaktion vergibt und entzieht der Admin in der Teilnehmerliste («Redaktion geben»). Die Admin-Rolle lässt sich
 dort nicht ändern.
