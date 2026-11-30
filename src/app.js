@@ -590,7 +590,18 @@
     catch (e) { err(e); }
     renderProtokoll();
   }
-  const daysAgo = iso => iso ? Math.floor((Date.now() - Date.parse(iso)) / 86400000) : null;
+  // Aktivität nach Kalendertagen und Wochen (Montag bis Sonntag, Ortszeit des Browsers) – nicht nach 24-Stunden-Blöcken
+  const dayNo = t => { const d = new Date(t); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); };
+  const weekNo = n => Math.floor((n + 3) / 7);       // Tag 0 = Donnerstag 01.01.1970, Wochen beginnen am Montag
+  const calDays = iso => dayNo(Date.now()) - dayNo(Date.parse(iso));
+  function aktivText(iso) {
+    const d = calDays(iso);
+    if (d <= 0) return 'heute aktiv';
+    if (d === 1) return 'gestern aktiv';
+    if (d === 2) return 'vorgestern aktiv';
+    const w = weekNo(dayNo(Date.now())) - weekNo(dayNo(Date.parse(iso)));
+    return w === 0 ? 'diese Woche aktiv' : w === 1 ? 'letzte Woche aktiv' : 'vor ' + w + ' Wochen aktiv';
+  }
   const when = iso => iso ? whenText(iso) : '–';
   function renderProtokoll() {
     const t0 = iso => iso ? Date.parse(iso) : 0;
@@ -600,8 +611,7 @@
       if (p.done) return el('span', { class: 'badge g', text: 'abgeschlossen' });
       if (p.link_state !== 'aktiv') return el('span', { class: 'badge', text: p.link_state === 'neu' ? 'noch kein Link' : 'Link widerrufen' });
       if (!p.first_seen) return el('span', { class: 'badge r', text: 'Link noch nie geöffnet' });
-      const d = daysAgo(p.last_seen);
-      return el('span', { class: 'badge' + (d >= 4 ? ' y' : ''), text: d === 0 ? 'heute aktiv' : 'vor ' + d + (d === 1 ? ' Tag' : ' Tagen') + ' aktiv' });
+      return el('span', { class: 'badge' + (calDays(p.last_seen) >= 4 ? ' y' : ''), text: aktivText(p.last_seen) });
     };
     const remindBox = R.remind ? (() => {
       const p = R.remind;

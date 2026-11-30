@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.2.7 · README Dok. 261129-08**
+**App 0.2.8 · README Dok. 261130-01**
 
 Hausaufgabe und gemeinsamer Bereich für das Debriefing Gordon Bennett 2026 des Teams SUI-2 am 18.12.2026
 (Universität Bern und Zoom). Zugang nur mit persönlichem Link, den der Admin je Person erstellt und per WhatsApp
@@ -21,7 +21,7 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
 | `#teil-A` … `#teil-H` | Hausaufgabe: A Person & Funktion, B Gesamtteam, C Zeitstrahl, D Fachbereich, E Retrospektive, F Runbooks, G Ausblick GB27, H vertraulich | 0.2.7 |
 | `#gemeinsam` | Unterlagen (Admin und Redaktion fügen hinzu und entfernen), Ablauf 18.12.; Ergebnisse ab 15.12. und Live-Ansicht am 18.12. folgen | 0.2.0 |
 | `#admin` | Teilnehmende, Rolle Redaktion, persönliche Links (WhatsApp, Kopieren, bestehenden Link nochmals verschicken, Widerrufen), Frist, Auswertung als JSON, Bilder für das Polaroid | 0.2.6 |
-| `#protokoll` | nur Admin: Stand je Person (Link erstmals geöffnet, zuletzt aktiv, Teile mit Namen, abgeschlossen), «Erinnern» per WhatsApp, Ereignisse und Systemmeldungen | 0.2.0 |
+| `#protokoll` | nur Admin: Stand je Person (Link erstmals geöffnet, zuletzt aktiv, Teile mit Namen, abgeschlossen), «Erinnern» per WhatsApp, Ereignisse und Systemmeldungen. Stand nach Kalendertagen: heute / gestern / vorgestern / diese Woche / letzte Woche / vor n Wochen aktiv (Woche Montag–Sonntag, Ortszeit); ab 4 Tagen gelb | 0.2.8 |
 | `#texte` | Admin und Redaktion: alle Texte und Listen der Oberfläche bearbeiten | 0.1.2 |
 
 ## Gestaltung
