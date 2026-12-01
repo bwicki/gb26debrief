@@ -1,4 +1,4 @@
-/* gb26debrief.wicki.aero – Oberfläche. Seiten: #start, #teil-A … #teil-H (persönliche Vorbereitung), #gemeinsam (Links und Infos zum Debriefing), #admin, #texte.
+/* gb26debrief.wicki.aero – Oberfläche. Seiten: #start, #teil-A … #teil-G (persönliche Vorbereitung; Adresse = sichtbarer Buchstabe), #gemeinsam (Links und Infos zum Debriefing), #admin, #texte.
    Entwürfe bleiben im Browser (localStorage, je Person), bis sie gespeichert oder anonym abgeschickt sind.
    Texte und Listen: Standard in src/content.js, Änderungen des Admins aus der API (gehen vor). Antworten hängen an
    den Kennungen (id) der Einträge, nicht am Wortlaut. */
@@ -117,8 +117,15 @@
   }
 
   // ---------- Teile ----------
-  const PART_IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  // Interne Kennungen bleiben (Daten hängen daran). Seit 0.3.0 ist die Retrospektive (intern E) Teil von C;
+  // sichtbar heissen die Teile A–G: intern F → E (Runbooks), G → F (Ausblick), H → G (vertraulich).
+  const PART_IDS = ['A', 'B', 'C', 'D', 'F', 'G', 'H'];
   const ANON_OK = { B: 1, C: 1, D: 1, E: 1, F: 1, G: 1 };
+  const SHOWN = { F: 'E', G: 'F', H: 'G' }, FROM_SHOWN = { E: 'F', F: 'G', G: 'H' };
+  const ltr = id => SHOWN[id] || id;                         // sichtbarer Buchstabe
+  // Umstellung 0.3.0: geänderte Teile. Mit Namen gespeicherte Fassungen ohne v ≥ 3 sind «bitte prüfen»;
+  // anonym abgeschickte (nur dieser Browser weiss davon) erlauben einen anonymen Nachtrag.
+  const CHANGED = ['B', 'C', 'F'], DATA_V = 3;
   const P = id => ({ id, t: C.teile[id].t, d: C.teile[id].d, anon: !!ANON_OK[id] });
 
   // ---------- Symbole A–H: Linie auf versetztem gelbem Feld (Zweiton); aktiver Teil rötlich ----------
@@ -196,11 +203,19 @@
       polaroid());
   }
 
+  const dataV = x => (x && x.data && x.data.v) || 0;
+  function reviewNeeded(id) {
+    if (!CHANGED.includes(id)) return false;
+    if (S.named[id] && dataV(S.named[id]) < DATA_V) return true;
+    return id === 'C' && !!S.named.E && !(S.named.C && dataV(S.named.C) >= DATA_V);   // Retrospektive mit Namen → in C übernehmen
+  }
+  const nachtrag = id => CHANGED.includes(id) && !!LS.get(key(id, 'sent')) && !LS.get(key(id, 'sentv'));
   function partStatus(id) {
     if (id === 'H') return S.confidential ? ['ok', 'gespeichert ' + dmy(S.confidential.updated)] : (LS.get(key('H', 'draft')) ? ['', 'Entwurf'] : ['', 'offen']);
     const sent = LS.get(key(id, 'sent'));
+    if (reviewNeeded(id)) return ['chk', LS.get(key(id, 'draft')) ? 'geändert – Entwurf' : 'geändert – bitte prüfen'];
     if (S.named[id]) return ['ok', 'mit Namen ' + dmy(S.named[id].updated)];
-    if (sent) return ['ok', 'anonym abgeschickt'];
+    if (sent) return nachtrag(id) ? ['chk', 'geändert – Nachtrag möglich'] : ['ok', 'anonym abgeschickt'];
     if (LS.get(key(id, 'draft'))) return ['', 'Entwurf'];
     return ['', 'offen'];
   }
@@ -233,8 +248,8 @@
   function stepsNav(cur, card) {
     const nav = el('nav', { class: 'steps', 'aria-label': 'Teile der persönlichen Vorbereitung' }, PART_IDS.map(id => {
       const [c, st] = partStatus(id);
-      return el('a', { href: '#teil-' + id, class: c, 'aria-current': id === cur ? 'page' : null },
-        el('span', { class: 'ic' }, icon(id, 22, id === cur), el('b', { text: id })), el('span', { text: P(id).t }), el('span', { class: 'st', text: st }));
+      return el('a', { href: '#teil-' + ltr(id), class: c, 'aria-current': id === cur ? 'page' : null },
+        el('span', { class: 'ic' }, icon(id, 22, id === cur), el('b', { text: ltr(id) })), el('span', { text: P(id).t }), el('span', { class: 'st', text: st }));
     }));
     return card ? el('div', { class: 'stepscard' }, nav) : nav;
   }
@@ -249,10 +264,11 @@
         el('p', { text: fill(T.termin) }),
         el('p', { text: fill(T.start_ziel) }),
         el('p', {}, el('b', { text: fill(T.start_frist) }))),
+      T.start_hinweis && S.open ? el('div', { class: 'hinweis' }, fill(T.start_hinweis)) : null,
       el('div', { class: 'card stack' },
         el('h2', { text: 'Persönliche Vorbereitung' }), stepsNav(null),
         el('div', { class: 'row' },
-          el('a', { class: 'btn', href: '#teil-' + nextOpenPart() }, 'Weiterarbeiten'),
+          el('a', { class: 'btn', href: '#teil-' + ltr(nextOpenPart()) }, 'Weiterarbeiten'),
           S.me.done
             ? el('button', { class: 'sec', onclick: () => setDone(false) }, '✓ Als abgeschlossen gemeldet – rückgängig')
             : el('button', { class: 'sec', onclick: () => setDone(true) }, 'Persönliche Vorbereitung als abgeschlossen melden'))),
@@ -269,15 +285,16 @@
   function viewPart(id) {
     if (!PART_IDS.includes(id)) return viewStart();
     const part = P(id), idx = PART_IDS.indexOf(id);
-    const d = draftOf(id);
+    const d = id === 'C' ? migrateC(draftOf(id)) : draftOf(id);
     const save = () => LS.set(key(id, 'draft'), d);
     const rerender = () => { const y = window.scrollY; viewPart(id); window.scrollTo(0, y); };
     const mode = part.anon ? (LS.get(key(id, 'mode')) || 'named') : 'named';
     const showFn = LS.get(key(id, 'fn'), false);
     const sent = LS.get(key(id, 'sent'));
     const ro = !S.open;
-    const prev = idx > 0 ? el('a', { class: 'btn sec', href: '#teil-' + PART_IDS[idx - 1] }, '← ' + PART_IDS[idx - 1]) : el('span');
-    const next = idx < PART_IDS.length - 1 ? el('a', { class: 'btn sec', href: '#teil-' + PART_IDS[idx + 1] }, PART_IDS[idx + 1] + ' →') : el('a', { class: 'btn sec', href: '#start' }, 'Übersicht');
+    const pv = PART_IDS[idx - 1], nx = PART_IDS[idx + 1];
+    const prev = pv ? el('a', { class: 'btn sec', href: '#teil-' + ltr(pv) }, '← ' + ltr(pv)) : el('span');
+    const next = nx ? el('a', { class: 'btn sec', href: '#teil-' + ltr(nx) }, ltr(nx) + ' →') : el('a', { class: 'btn sec', href: '#start' }, 'Übersicht');
 
     const modeBox = part.anon ? el('div', { class: 'mode pol-next' },
       el('span', { class: 'label', text: 'Abgabe' }),
@@ -285,14 +302,20 @@
         el('button', { 'aria-pressed': mode === 'named' ? 'true' : 'false', onclick: () => { LS.set(key(id, 'mode'), 'named'); rerender(); } }, 'Mit Namen'),
         el('button', { 'aria-pressed': mode === 'anon' ? 'true' : 'false', onclick: () => { LS.set(key(id, 'mode'), 'anon'); rerender(); } }, 'Anonym')),
       mode === 'anon' ? el('label', {}, el('input', { type: 'checkbox', checked: showFn, onchange: e => LS.set(key(id, 'fn'), e.target.checked) }), 'Funktion anzeigen (' + (fnLabels().join(', ') || 'in Teil A noch keine gewählt') + ')') : null,
-      mode === 'anon' && S.named[id] ? el('span', { class: 'small', text: 'Beim anonymen Absenden wird deine namentliche Fassung dieses Teils gelöscht.' }) : null) : null;
+      mode === 'anon' && (S.named[id] || (id === 'C' && S.named.E)) ? el('span', { class: 'small', text: id === 'C' && S.named.E
+        ? 'Beim anonymen Absenden werden deine namentlichen Fassungen von Zeitstrahl und Retrospektive gelöscht.'
+        : 'Beim anonymen Absenden wird deine namentliche Fassung dieses Teils gelöscht.' }) : null) : null;
+    const changeBox = reviewNeeded(id) ? el('div', { class: 'hinweis' }, el('b', { text: 'Geändert seit Deiner Abgabe. ' }), CHANGE_TEXT[id] || '',
+      ' Bitte prüfen und nochmals «Mit Namen speichern» – dann verschwindet der Hinweis.') : null;
 
-    const head = titleRow({ icon: icon(id, 52, true), title: 'Teil ' + id + ' – ' + part.t, desc: fill(part.d),
+    const head = titleRow({ icon: icon(id, 52, true), title: 'Teil ' + ltr(id) + ' – ' + part.t, desc: fill(part.d),
       extra: ro ? el('div', { class: 'confirm', text: 'Die Frist ist abgelaufen; Eingaben sind nicht mehr möglich.' }) : null });
 
     if (part.anon && mode === 'anon' && sent && !LS.get(key(id, 'draft'))) {
       shell('teil-' + id, stepsNav(id, true), head, modeBox,
-        el('div', { class: 'locked' }, 'Teil ' + id + ' wurde am ' + dmy(sent) + ' anonym abgeschickt. Er lässt sich nicht mehr ändern. ',
+        nachtrag(id) ? el('div', { class: 'hinweis' }, el('b', { text: 'Geändert seit Deiner Abgabe. ' }), CHANGE_TEXT[id] || '',
+          ' Deine anonyme Abgabe bleibt, wie sie ist. Mit «Weiteren anonymen Eintrag erfassen» kannst Du einen Nachtrag abschicken – es genügen die neuen oder geänderten Punkte.') : null,
+        el('div', { class: 'locked' }, 'Teil ' + ltr(id) + ' wurde am ' + dmy(sent) + ' anonym abgeschickt. Er lässt sich nicht mehr ändern. ',
           ro ? null : el('button', { class: 'sec', onclick: () => { LS.set(key(id, 'draft'), {}); rerender(); } }, 'Weiteren anonymen Eintrag erfassen')),
         msgs, el('div', { class: 'spread' }, prev, next));
       return;
@@ -305,9 +328,11 @@
       if (mode === 'named') {
         actions.append(el('button', { onclick: async () => {
           try {
+            d.v = DATA_V;
             if (id === 'H') { const r = await API.saveConfidential(d); S.confidential = { data: d, updated: r.updated }; }
             else { const r = await API.saveNamed(id, d); S.named[id] = { data: d, updated: r.updated }; }
-            LS.del(key(id, 'draft')); msg('Teil ' + id + ' gespeichert.'); rerender();
+            await afterMergeE(id, d);
+            LS.del(key(id, 'draft')); msg('Teil ' + ltr(id) + ' gespeichert.'); rerender();
           } catch (e) { err(e); }
         } }, id === 'H' ? 'Vertraulich speichern' : 'Mit Namen speichern'));
       } else {
@@ -315,18 +340,32 @@
           el('span', { text: 'Anonym abschicken? Danach lässt sich dieser Eintrag nicht mehr ändern.' }),
           el('button', { onclick: async () => {
             try {
+              d.v = DATA_V;
               await API.sendAnon(id, d, LS.get(key(id, 'fn'), false) ? fnLabels().join(', ') : null);
               if (S.named[id]) { await API.deleteNamed(id); delete S.named[id]; }
-              LS.set(key(id, 'sent'), new Date().toISOString().slice(0, 10)); LS.del(key(id, 'draft'));
-              msg('Teil ' + id + ' anonym abgeschickt.'); rerender();
+              await afterMergeE(id, d);
+              LS.set(key(id, 'sent'), new Date().toISOString().slice(0, 10)); LS.set(key(id, 'sentv'), DATA_V); LS.del(key(id, 'draft'));
+              msg('Teil ' + ltr(id) + ' anonym abgeschickt.'); rerender();
             } catch (e) { err(e, true); }
           } }, 'Ja, anonym abschicken'),
           el('button', { class: 'sec', onclick: () => { confirmBox.hidden = true; } }, 'Abbrechen'));
         actions.append(confirmBox, el('button', { onclick: () => { confirmBox.hidden = false; } }, 'Anonym abschicken'));
       }
     }
-    shell('teil-' + id, stepsNav(id, true), head, modeBox, form, msgs, el('div', { class: 'spread' }, prev, actions, next));
+    shell('teil-' + id, stepsNav(id, true), head, modeBox, changeBox, form, msgs, el('div', { class: 'spread' }, prev, actions, next));
+    if (id === 'C') setTimeout(() => mapInit(d, save, rerender), 0);
   }
+  // Die bisherige Retrospektive (intern E) steckt nach der Übernahme in C: namentliche Fassung und Entwurf von E entfernen
+  async function afterMergeE(id, d) {
+    if (id !== 'C' || !d.mergedE) return;
+    if (S.named.E) { await API.deleteNamed('E'); delete S.named.E; }
+    LS.del(key('E', 'draft'));
+  }
+  const CHANGE_TEXT = {
+    B: '«Luftraum & Operations» und «Sicherheit, Terrain & Konkurrenz» sind je in zwei Themenfelder geteilt; die Landephase ist neu im Zeitstrahl (Teil C). Deine bisherige Bewertung steht als Hinweis unter den neuen Feldern.',
+    C: 'Zeitstrahl und Retrospektive sind zusammengelegt und nach Fahrtphasen und Notion-Einträgen gegliedert. Deine bisherigen Markierungen und Retrospektive-Einträge sind übernommen; grüne als «Beibehalten», rote als «Vermeiden» – bitte die Kategorie prüfen.',
+    F: 'Neu steht zuerst die Frage, ob Du Runbooks während der Fahrt überhaupt genutzt hast – und falls nicht, warum und was gefehlt hätte.'
+  };
 
   // ---------- Formularbausteine ----------
   const ta = (obj, k, save, ph) => el('textarea', { placeholder: ph || '', value: obj[k] || '', oninput: e => { obj[k] = e.target.value; save(); } });
@@ -336,6 +375,141 @@
     return el('div', { class: 'chips' }, vis(opts).map(o => el('button', { class: 'chip', 'aria-pressed': obj[k] === o.id ? 'true' : 'false', onclick: () => { obj[k] = obj[k] === o.id ? '' : o.id; save(); rr(); } }, o.t)));
   }
   function sel(value, opts, onchange) { return el('select', { onchange: e => onchange(e.target.value) }, opts.map(o => el('option', { value: o.id, selected: o.id === value ? true : null }, o.t))); }
+
+  // Teil B: Felder, die bis 0.2.9 zusammengefasst waren (Antworten bleiben an der alten Kennung)
+  const LEGACY_B = { '4a': '4', '4b': '4', '5a': '5', '5b': '5' };
+  const rateText = o => (o.r === 0 ? 'k. A.' : o.r !== undefined && o.r !== null ? String(o.r) : '–') + (o.k ? ' – «' + o.k + '»' : '');
+
+  // ---------- Teil C: Zeitstrahl & Retrospektive (seit 0.3.0; vereint die bisherigen Teile C und E) ----------
+  const UEB = 'X';                                                     // «Ganze Fahrt / übergreifend»
+  const KAT_COL = { beibehalten: 'g', kudos: 'g', vermeiden: 'r', tun: 'b', ideen: 'n' };
+  const katCol = id => id ? (KAT_COL[id] || 'n') : 'o';
+  const COL = { g: '#1f8a4c', r: '#c0392b', b: '#1d4ed8', n: '#64748b', o: '#94a3b8' };
+  const PH_COL = { S: '#1e3a8a', T1: '#d97706', N: '#6b21a8', T2: '#0f766e', L: '#C00000' };
+  const bezKey = b => b.p + '|' + b.z;
+  // Übernahme: alte Markierungen (grün/rot) und Einträge der bisherigen Retrospektive (intern E)
+  function migrateC(d) {
+    if (d.v >= DATA_V) return d;
+    d.eintraege = d.eintraege || [];
+    (d.marken || []).forEach(m => d.eintraege.push({ phase: m.phase || UEB, kat: m.farbe === 'r' ? 'vermeiden' : 'beibehalten', bereich: '', bez: '',
+      zeit: m.zeit || '', text: m.text || '', pruefen: m.farbe === 'r' ? 'r' : 'g' }));
+    delete d.marken;
+    const e = LS.get(key('E', 'draft')) || (S.named.E ? clone(S.named.E.data) : null);
+    if (e && (e.eintraege || []).length) {
+      e.eintraege.forEach(x => d.eintraege.push({ phase: UEB, kat: x.kat || '', bereich: x.bereich || '', bez: '', zeit: '', text: x.text || '' }));
+      d.mergedE = true;
+    }
+    d.v = DATA_V;
+    return d;
+  }
+
+  // Karte (Leaflet, OpenStreetMap) – wird nur in Teil C geladen
+  const MAP = { map: null, track: null, loading: null, view: null, focus: null };
+  function loadLeaflet() {
+    if (window.L && window.L.map) return Promise.resolve();
+    if (!MAP.loading) MAP.loading = new Promise((res, rej) => {
+      document.head.append(el('link', { rel: 'stylesheet', href: './vendor/leaflet/leaflet.css?v=1.9.4' }));
+      const sc = document.createElement('script'); sc.src = './vendor/leaflet/leaflet.js?v=1.9.4';
+      sc.onload = res; sc.onerror = () => { MAP.loading = null; rej(new Error('Die Karte konnte nicht geladen werden.')); };
+      document.head.append(sc);
+    });
+    return MAP.loading;
+  }
+  function decodePl(str) {
+    const out = []; let i = 0, lat = 0, lon = 0;
+    while (i < str.length) {
+      for (let k = 0; k < 2; k++) {
+        let sh = 0, r = 0, b;
+        do { b = str.charCodeAt(i++) - 63; r |= (b & 31) << sh; sh += 5; } while (b >= 32);
+        const v = r & 1 ? ~(r >> 1) : r >> 1;
+        if (k === 0) lat += v; else lon += v;
+      }
+      out.push([lat / 1e5, lon / 1e5]);
+    }
+    return out;
+  }
+  async function loadTrack() {
+    if (MAP.track) return MAP.track;
+    const r = await fetch('./data/track-gb26.json?v=' + CFG.version);
+    if (!r.ok) throw new Error('Die Trajektorie konnte nicht geladen werden.');
+    const j = await r.json(), pts = decodePl(j.pl), t0 = Date.parse(j.t0), t1 = Date.parse(j.t1);
+    const ts = pts.map((_, i) => i < pts.length - 1 ? t0 + i * j.step * 1000 : t1);
+    MAP.track = { pts, ts, t0, t1, off: (j.lt_offset_min || 0) * 60000, phasen: j.phasen.map(p => ({ id: p.id, kurz: p.kurz, bis: Date.parse(p.bis) })) };
+    return MAP.track;
+  }
+  const phaseAt = (tr, t) => (tr.phasen.find(p => t <= p.bis) || tr.phasen[tr.phasen.length - 1]).id;
+  const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  function ltText(tr, t) { const d = new Date(t + tr.off), z = n => String(n).padStart(2, '0'); return WD[d.getUTCDay()] + ' ' + z(d.getUTCDate()) + '.' + z(d.getUTCMonth() + 1) + '. ' + z(d.getUTCHours()) + ':' + z(d.getUTCMinutes()); }
+  // Zeit eines Bezugspunkts («Sa 29.08. 08:30 LT») → Zeitpunkt; nur mit Uhrzeit und innerhalb der Fahrt
+  function bezTime(tr, z) {
+    const m = /(\d{1,2})\.(\d{1,2})\.\s*(\d{1,2}):(\d{2})/.exec(z || '');
+    if (!m) return null;
+    const t = Date.UTC(new Date(tr.t0).getUTCFullYear(), +m[2] - 1, +m[1], +m[3], +m[4]) - tr.off;
+    return t >= tr.t0 && t <= tr.t1 ? t : null;
+  }
+  function posAt(tr, t) {
+    let lo = 0, hi = tr.ts.length - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (tr.ts[mid] <= t) lo = mid; else hi = mid; }
+    const w = tr.ts[hi] > tr.ts[lo] ? (t - tr.ts[lo]) / (tr.ts[hi] - tr.ts[lo]) : 0, a = tr.pts[lo], b = tr.pts[hi];
+    return [a[0] + w * (b[0] - a[0]), a[1] + w * (b[1] - a[1])];
+  }
+  function mapShowPhase(pid) {
+    const tr = MAP.track, m = MAP.map; if (!tr || !m) return;
+    const pts = tr.pts.filter((_, i) => phaseAt(tr, tr.ts[i]) === pid);
+    if (pts.length) m.fitBounds(pts, { padding: [24, 24] });
+    const box = document.getElementById('cmap'); if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  async function mapInit(d, save, rr) {
+    const box = document.getElementById('cmap'); if (!box) return;
+    try { await Promise.all([loadLeaflet(), loadTrack()]); } catch (e) { box.replaceChildren(el('p', { class: 'note', text: e.message })); return; }
+    if (!document.body.contains(box)) return;
+    const Lf = window.L, tr = MAP.track;
+    if (MAP.map) { try { MAP.map.remove(); } catch (e) { /* alte Karte schon weg */ } }
+    box.replaceChildren();
+    const map = MAP.map = Lf.map(box, { scrollWheelZoom: false, zoomSnap: 0.5 });
+    Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 14, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+    const newAt = t => {
+      const p = posAt(tr, t);
+      d.eintraege.push({ phase: phaseAt(tr, t), kat: '', bereich: '', bez: '', zeit: ltText(tr, t), text: '', pos: [+p[0].toFixed(5), +p[1].toFixed(5)] });
+      MAP.focus = d.eintraege.length - 1; save(); rr();
+    };
+    // Trajektorie je Phase eingefärbt; Klick nahe der Linie legt einen Eintrag an
+    let seg = [], cur = null;
+    const flush = () => { if (seg.length > 1) Lf.polyline(seg, { color: PH_COL[cur] || '#334155', weight: 4, opacity: .9 }).addTo(map); };
+    tr.pts.forEach((p, i) => { const ph = phaseAt(tr, tr.ts[i]); if (ph !== cur) { if (seg.length) { seg.push(p); flush(); } seg = [p]; cur = ph; } else seg.push(p); });
+    flush();
+    map.on('click', ev => {
+      const c = map.latLngToContainerPoint(ev.latlng); let best = -1, bd = Infinity;
+      tr.pts.forEach((p, i) => { const q = map.latLngToContainerPoint(p), dd = (q.x - c.x) ** 2 + (q.y - c.y) ** 2; if (dd < bd) { bd = dd; best = i; } });
+      if (best >= 0 && bd <= 30 * 30) newAt(tr.ts[best]); else msg('Bitte näher an die Trajektorie klicken.', 'warn', true);
+    });
+    // Notion-Einträge als weisse Punkte
+    (C.bezugspunkte || []).forEach(b => {
+      const t = bezTime(tr, b.z); if (t === null) return;
+      Lf.circleMarker(posAt(tr, t), { radius: 5, color: '#231F20', weight: 1.5, fillColor: '#fff', fillOpacity: 1 }).addTo(map)
+        .bindTooltip(b.z + ' – ' + b.t).on('click', e => { Lf.DomEvent.stop(e); const p = posAt(tr, t);
+          d.eintraege.push({ phase: b.p, kat: '', bereich: '', bez: bezKey(b), zeit: b.z.replace(/\s*LT$/, ''), text: '', pos: [+p[0].toFixed(5), +p[1].toFixed(5)] });
+          MAP.focus = d.eintraege.length - 1; save(); rr(); });
+    });
+    // eigene Einträge mit Ort als farbige Punkte
+    d.eintraege.forEach((x, i) => {
+      if (!x.pos) return;
+      Lf.circleMarker(x.pos, { radius: 7, color: '#fff', weight: 2, fillColor: COL[katCol(x.kat)], fillOpacity: 1 }).addTo(map)
+        .bindTooltip((x.zeit ? x.zeit + ' – ' : '') + (x.text ? x.text.slice(0, 80) : 'neuer Eintrag'))
+        .on('click', e => { Lf.DomEvent.stop(e); const r = document.getElementById('ce-' + i); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'center' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 1200); } });
+    });
+    if (MAP.view) map.setView(MAP.view.c, MAP.view.z); else map.fitBounds(tr.pts, { padding: [16, 16] });
+    map.on('moveend', () => { MAP.view = { c: map.getCenter(), z: map.getZoom() }; });
+    const lg = document.getElementById('cmap-legend');
+    if (lg) lg.replaceChildren(...tr.phasen.map(p => el('button', { class: 'ghost small', onclick: () => mapShowPhase(p.id) },
+      el('span', { class: 'sw', style: 'background:' + (PH_COL[p.id] || '#334155') }), p.kurz)));
+    // «Auf der Karte zeigen» bei den Phasen nachträglich einblenden (die Spur war beim ersten Aufbau noch nicht geladen)
+    tr.phasen.forEach(p => { const h = document.querySelector('#ph-' + p.id + ' .spread'); if (h && h.children.length < 2) h.append(el('button', { class: 'ghost small', onclick: () => mapShowPhase(p.id) }, 'Auf der Karte zeigen')); });
+    if (MAP.focus !== null) {
+      const r = document.getElementById('ce-' + MAP.focus); MAP.focus = null;
+      if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'center' }); const t = r.querySelector('textarea'); if (t) setTimeout(() => t.focus({ preventScroll: true }), 300); }
+    }
+  }
 
   const RENDER = {
     A(d, save, rr) {
@@ -350,28 +524,56 @@
       d.felder = d.felder || {};
       return el('div', {}, vis(C.felder).map((fd, i) => {
         const f = d.felder[fd.id] = d.felder[fd.id] || {};
+        const alt = LEGACY_B[fd.id], old = alt && d.felder[alt];
         return el('div', { class: 'q' },
           el('div', { class: 'qt', text: (i + 1) + '  ' + fd.t }), el('div', { class: 'qd', text: fd.d || '' }),
+          old && (old.r !== undefined || old.k) ? el('p', { class: 'note chk', text: 'Bisher zusammen bewertet als «' + label(C.felder, alt) + '»: ' + rateText(old) }) : null,
           el('div', { class: 'rate' }, [1, 2, 3, 4, 5, 0].map(v => el('button', { 'aria-pressed': f.r === v ? 'true' : 'false', onclick: () => { f.r = f.r === v ? undefined : v; save(); rr(); } }, v === 0 ? 'k. A.' : String(v)))),
           ta(f, 'k', save, 'Kommentar'));
       }));
     },
     C(d, save, rr) {
-      d.marken = d.marken || [];
-      const ph = vis(C.phasen);
+      d.eintraege = d.eintraege || [];
+      const ph = vis(C.phasen), phIds = new Set(ph.map(p => p.id));
+      const K = [{ id: '', t: '– Kategorie –' }].concat(vis(C.kategorien)), Bq = [{ id: '', t: '– Bereich –' }].concat(vis(C.bereiche));
+      const PH = ph.concat([{ id: UEB, t: 'Ganze Fahrt / übergreifend' }]);
+      const add = o => () => { d.eintraege.push(Object.assign({ phase: UEB, kat: '', bereich: '', bez: '', zeit: '', text: '' }, o)); MAP.focus = d.eintraege.length - 1; save(); rr(); };
+      const landB = (draftOf('B').felder || {})['6'];
+      const row = (x, i) => {
+        const bez = (C.bezugspunkte || []).filter(b => b.p === x.phase).map(b => ({ id: bezKey(b), t: b.z + ' – ' + b.t }));
+        return el('div', { class: 'item entry k-' + katCol(x.kat), id: 'ce-' + i },
+          el('div', { class: 'stack' },
+            sel(phIds.has(x.phase) ? x.phase : UEB, PH, v => { x.phase = v; x.bez = ''; save(); rr(); }),
+            sel(x.kat, K, v => { x.kat = v; delete x.pruefen; save(); rr(); }),
+            sel(x.bereich, Bq, v => { x.bereich = v; save(); }),
+            bez.length ? sel(x.bez, [{ id: '', t: '– ohne Notion-Eintrag –' }].concat(bez), v => { x.bez = v; save(); }) : null),
+          el('div', { class: 'stack' },
+            x.pruefen ? el('div', { class: 'small chk' }, 'Bisher ' + (x.pruefen === 'r' ? 'rot' : 'grün') + ' markiert – bitte Kategorie prüfen. ',
+              el('button', { class: 'ghost small', onclick: () => { delete x.pruefen; save(); rr(); } }, 'passt')) : null,
+            tx(x, 'zeit', save, 'Zeitpunkt (optional, z. B. So 30.08. 14:00)'),
+            ta(x, 'text', save, 'Was genau? Je Eintrag ein Gedanke.'),
+            x.pos ? el('div', { class: 'small muted' }, 'Ort auf der Karte gesetzt. ', el('button', { class: 'ghost small', onclick: () => { delete x.pos; save(); rr(); } }, 'Ort entfernen')) : null),
+          el('button', { class: 'ghost', title: 'Entfernen', onclick: () => { d.eintraege.splice(i, 1); save(); rr(); } }, '✕'));
+      };
+      const all = d.eintraege.map((x, i) => [x, i]);
       return el('div', { class: 'stack' },
-        el('details', {}, el('summary', { text: 'Bezugspunkte aus Notion und Fahrtdaten anzeigen' }),
-          ph.map(p => [el('div', { class: 'phase', text: p.t }),
-            el('ul', { class: 'bez' }, (C.bezugspunkte || []).filter(b => b.p === p.id).map(b => el('li', {}, el('span', { class: 't', text: b.z }), el('span', { text: b.t }))))])),
-        d.marken.length ? null : el('p', { class: 'note', text: 'Noch keine Markierung.' }),
-        d.marken.map((m, i) => el('div', { class: 'item' },
-          sel(m.phase, ph, v => { m.phase = v; save(); }),
-          el('div', { class: 'seg' },
-            el('button', { class: 'g', 'aria-pressed': m.farbe === 'g' ? 'true' : 'false', onclick: () => { m.farbe = 'g'; save(); rr(); } }, 'grün'),
-            el('button', { class: 'r', 'aria-pressed': m.farbe === 'r' ? 'true' : 'false', onclick: () => { m.farbe = 'r'; save(); rr(); } }, 'rot')),
-          el('div', { class: 'stack' }, tx(m, 'zeit', save, 'Zeitpunkt (optional, z. B. 30.08. 14:00)'), ta(m, 'text', save, 'Ein Satz: was lief gut oder schlecht?')),
-          el('button', { class: 'ghost', title: 'Entfernen', onclick: () => { d.marken.splice(i, 1); save(); rr(); } }, '✕'))),
-        el('div', {}, el('button', { class: 'sec', onclick: () => { d.marken.push({ phase: (ph[0] || {}).id, farbe: 'g', zeit: '', text: '' }); save(); rr(); } }, '+ Markierung')));
+        el('div', { class: 'mapcard' },
+          el('div', { class: 'spread' }, el('b', { text: 'Karte der Fahrt' }), el('div', { class: 'legend', id: 'cmap-legend' })),
+          el('div', { id: 'cmap', class: 'cmap' }, el('p', { class: 'note', text: 'Karte wird geladen …' })),
+          el('p', { class: 'small muted', text: 'Klick auf die Trajektorie: neuer Eintrag an dieser Stelle (Phase und Zeit werden übernommen). Klick auf einen weissen Punkt: Eintrag zum Notion-Eintrag. Farbige Punkte: Deine Einträge.' })),
+        PH.map(p => {
+          const items = all.filter(([x]) => p.id === UEB ? !phIds.has(x.phase) || x.phase === UEB : x.phase === p.id);
+          const bez = p.id === UEB ? [] : (C.bezugspunkte || []).filter(b => b.p === p.id);
+          return el('div', { class: 'phasebox', id: 'ph-' + p.id },
+            el('div', { class: 'spread' }, el('h3', { text: p.t }),
+              MAP.track && MAP.track.phasen.some(q => q.id === p.id) ? el('button', { class: 'ghost small', onclick: () => mapShowPhase(p.id) }, 'Auf der Karte zeigen') : null),
+            p.id === 'L' ? el('p', { class: 'note', text: 'Hierhin gehört auch die Landephase: Landevorbereitung, Landeanfahrt, Arbeiten nach der Landung.' +
+              (landB && (landB.r !== undefined || landB.k) ? ' Deine bisherige Bewertung in Teil B: ' + rateText(landB) : '') }) : null,
+            bez.length ? el('ul', { class: 'bez' }, bez.map(b => el('li', {}, el('span', { class: 't', text: b.z }), el('span', { class: 'bt', text: b.t }),
+              el('button', { class: 'ghost small', onclick: add({ phase: p.id, bez: bezKey(b), zeit: b.z.replace(/\s*LT$/, '') }) }, '+ Eintrag')))) : null,
+            items.length ? el('div', { class: 'stack' }, items.map(([x, i]) => row(x, i))) : null,
+            el('div', {}, el('button', { class: 'sec', onclick: add({ phase: p.id }) }, p.id === UEB ? '+ Eintrag zur ganzen Fahrt' : '+ Eintrag zu dieser Phase')));
+        }));
     },
     D(d, save, rr) {
       d.antw = d.antw || {};
@@ -396,8 +598,15 @@
     },
     F(d, save, rr) {
       d.rb = d.rb || {};
+      const R = C.rb || {};
       let grp = null;
-      return el('div', { class: 'tablewrap' }, el('table', { class: 'grid' },
+      const multi = (k, opts) => el('div', { class: 'chips' }, vis(opts).map(o => el('button', { class: 'chip', 'aria-pressed': (d[k] || []).includes(o.id) ? 'true' : 'false',
+        onclick: () => { d[k] = d[k] || []; const j = d[k].indexOf(o.id); if (j < 0) d[k].push(o.id); else d[k].splice(j, 1); save(); rr(); } }, o.t)));
+      const intro = el('div', { class: 'stack' },
+        q(R.nutzung_frage || 'Runbooks genutzt?', choice(d, 'nutzung', R.nutzung || [], save, rr)),
+        d.nutzung === 'nein' || d.nutzung === 'einzelne' ? q(R.warum_frage || 'Warum nicht?', multi('warum', R.warum || []), ta(d, 'warum_text', save, R.warum_ph || '')) : null,
+        q(R.fehlte_frage || 'Was hätte gefehlt?', ta(d, 'fehlte', save)));
+      const table = el('div', { class: 'tablewrap' }, el('table', { class: 'grid' },
         el('thead', {}, el('tr', {}, el('th', { text: 'Runbook' }), el('th', { text: 'Genutzt' }), el('th', { text: 'Tauglich' }), el('th', { text: 'Anpassung nötig' }))),
         el('tbody', {}, vis(C.runbooks).map(rb => {
           const r = d.rb[rb.id] = d.rb[rb.id] || {};
@@ -410,6 +619,9 @@
             el('td', {}, el('div', { class: 'stack' }, el('label', {}, el('input', { type: 'checkbox', checked: !!r.a, onchange: e => { r.a = e.target.checked; save(); } }), 'ja'), tx(r, 's', save, 'Stichwort')))));
           return rows;
         }))));
+      return el('div', { class: 'stack' }, intro, d.nutzung === 'nein'
+        ? el('details', {}, el('summary', { text: 'Tabelle der Runbooks trotzdem ausfüllen' }), table)
+        : el('div', { class: 'stack' }, el('div', { class: 'qt', text: 'Je Runbook' }), table));
     },
     G(d, save) { return el('div', {}, vis(C.g).map(x => q(x.t, ta(d, x.id, save)))); },
     H(d, save, rr) {
@@ -491,7 +703,7 @@
       return el('tr', {},
         el('td', {}, el('b', { text: p.name }), p.rolle === 'admin' ? el('span', { class: 'badge', text: 'Admin' }) : p.rolle === 'redaktion' ? el('span', { class: 'badge', text: 'Redaktion' }) : null, el('div', { class: 'small muted', text: [p.funktion, p.team].filter(Boolean).join(' · ') })),
         el('td', {}, el('span', { class: 'badge ' + (p.link_state === 'aktiv' ? 'g' : p.link_state === 'widerrufen' ? 'r' : ''), text: p.link_state })),
-        el('td', { class: 'mono small', text: (p.named_parts.join(' ') || '–') + (p.confidential ? ' · H' : '') }),
+        el('td', { class: 'mono small', text: partsText(p) }),
         el('td', {}, p.done ? el('span', { class: 'badge g', text: 'abgeschlossen' }) : el('span', { class: 'muted', text: '–' })),
         el('td', {}, el('div', { class: 'row' },
           p.link_state === 'aktiv'
@@ -525,7 +737,7 @@
       el('div', { class: 'card stack' }, el('h2', { text: 'Auswertung (JSON)' }),
         el('div', { class: 'row' },
           el('button', { class: 'sec', onclick: () => dump('gb26debrief_namentlich', API.admin.named) }, 'Teile mit Namen'),
-          el('button', { class: 'sec', onclick: () => dump('gb26debrief_teil_H', API.admin.confidential) }, 'Teil H (vertraulich)'),
+          el('button', { class: 'sec', onclick: () => dump('gb26debrief_teil_G_vertraulich', API.admin.confidential) }, 'Teil G (vertraulich)'),
           el('button', { class: 'sec', disabled: S.open ? true : null, onclick: () => dump('gb26debrief_anonym', API.admin.anon) }, S.open ? 'Anonyme Teile (ab Frist)' : 'Anonyme Teile'),
           el('button', { class: 'sec', onclick: () => dump('gb26debrief_texte', async () => C) }, 'Texte und Fragen')),
         el('p', { class: 'note', text: 'Die Antworten enthalten die Kennungen der Fragen; «Texte und Fragen» liefert dazu den Wortlaut.' })),
@@ -603,33 +815,38 @@
     return w === 0 ? 'diese Woche aktiv' : w === 1 ? 'letzte Woche aktiv' : 'vor ' + w + ' Wochen aktiv';
   }
   const when = iso => iso ? whenText(iso) : '–';
+  const partsText = p => (p.named_parts.filter(x => x !== 'E').map(ltr).join(' ') || '–') + (p.confidential ? ' · G' : '');
   function renderProtokoll() {
     const t0 = iso => iso ? Date.parse(iso) : 0;
     const people = R.list.filter(p => p.rolle !== 'admin').slice()
       .sort((a, b) => (a.done - b.done) || (t0(a.last_seen) - t0(b.last_seen)) || a.name.localeCompare(b.name));
     const state = p => {
-      if (p.done) return el('span', { class: 'badge g', text: 'abgeschlossen' });
+      if (p.done) return (p.review || []).length ? el('span', { class: 'badge g', text: 'abgeschlossen – Änderungen noch nicht geprüft' }) : el('span', { class: 'badge g', text: 'abgeschlossen' });
       if (p.link_state !== 'aktiv') return el('span', { class: 'badge', text: p.link_state === 'neu' ? 'noch kein Link' : 'Link widerrufen' });
       if (!p.first_seen) return el('span', { class: 'badge r', text: 'Link noch nie geöffnet' });
       return el('span', { class: 'badge' + (calDays(p.last_seen) >= 4 ? ' y' : ''), text: aktivText(p.last_seen) });
     };
     const remindBox = R.remind ? (() => {
-      const p = R.remind;
-      const t = el('textarea', { value: fill(C.texte.erinnerung, { vorname: p.name.split(' ')[0] }), style: 'min-height:130px' });
-      return el('div', { class: 'linkbox' }, el('b', { text: 'Erinnerung an ' + p.name }), t,
+      const p = R.remind, v = R.vorlage || 'erinnerung';
+      const t = el('textarea', { value: fill(C.texte[v] || '', { vorname: p.name.split(' ')[0] }), style: 'min-height:' + (v === 'anpassung' ? 300 : 130) + 'px' });
+      const pick = (k, txt) => el('button', { 'aria-pressed': v === k ? 'true' : 'false', onclick: () => { R.vorlage = k; renderProtokoll(); } }, txt);
+      return el('div', { class: 'linkbox' },
+        el('div', { class: 'spread' }, el('b', { text: 'Nachricht an ' + p.name }), el('div', { class: 'seg' }, pick('erinnerung', 'Erinnerung'), pick('anpassung', 'Hinweis Anpassungen'))),
+        (p.review || []).length ? el('p', { class: 'small', text: 'Mit Namen gespeichert und seit der Umstellung noch nicht geprüft: Teil ' + p.review.map(ltr).join(', ') + '.' }) : null, t,
         el('div', { class: 'row' },
           el('button', { onclick: () => { window.open('https://wa.me/?text=' + encodeURIComponent(t.value), '_blank', 'noopener'); } }, 'In WhatsApp öffnen'),
           el('button', { class: 'sec', onclick: () => navigator.clipboard.writeText(t.value).then(() => msg('Erinnerung kopiert.')) }, 'Text kopieren'),
           el('button', { class: 'ghost', onclick: () => { R.remind = null; renderProtokoll(); } }, 'Schliessen')),
-        el('p', { class: 'note', text: 'Vorlage unter «Texte → WhatsApp-Texte → Erinnerung». Den Kontakt wählst du in WhatsApp selbst.' }));
+        el('p', { class: 'note', text: 'Vorlagen unter «Texte → WhatsApp-Texte». Den Kontakt wählst du in WhatsApp selbst.' }));
     })() : null;
     const rows = people.map(p => el('tr', {},
       el('td', {}, el('b', { text: p.name }), el('div', { class: 'small muted', text: [p.funktion, p.team].filter(Boolean).join(' · ') })),
       el('td', {}, state(p)),
       el('td', { class: 'small', text: when(p.first_seen) }),
       el('td', { class: 'small', text: when(p.last_seen) }),
-      el('td', { class: 'mono small', text: (p.named_parts.join(' ') || '–') + (p.confidential ? ' · H' : '') }),
-      el('td', {}, p.done ? null : el('button', { class: 'sec', onclick: () => { R.remind = p; renderProtokoll(); window.scrollTo(0, 0); } }, 'Erinnern'))));
+      el('td', {}, el('div', { class: 'mono small', text: partsText(p) }),
+        (p.review || []).length ? el('span', { class: 'badge y', text: 'prüfen: ' + p.review.map(ltr).join(' ') }) : null),
+      el('td', {}, p.done && !(p.review || []).length ? null : el('button', { class: 'sec', onclick: () => { R.remind = p; R.vorlage = (p.review || []).length ? 'anpassung' : 'erinnerung'; renderProtokoll(); window.scrollTo(0, 0); } }, 'Erinnern'))));
     const shown = R.events.filter(e => R.filter === 'alle' || e.kind === R.filter);
     const copyText = shown.map(e => when(e.at) + '\t' + (e.name || '–') + '\t' + e.text).join('\n');
     const seg = (k, t) => el('button', { 'aria-pressed': R.filter === k ? 'true' : 'false', onclick: () => { R.filter = k; renderProtokoll(); } }, t);
@@ -725,14 +942,16 @@
       el('p', { class: 'note', text: 'Admin und Redaktion bearbeiten dieselben Texte; wer später speichert, bekommt den neueren Stand angezeigt und speichert dann nochmals. Platzhalter: {vorname}, {frist}, {link}. Antworten hängen an der Kennung eines Eintrags, nicht am Wortlaut: Texte dürfen frei geändert werden. Einträge mit möglichen Antworten werden ausgeblendet statt gelöscht; die Antworten bleiben erhalten. «Standard» stellt einen Abschnitt wieder her; wirksam wird alles erst mit «Speichern».' }),
       sec('Startseite und Allgemein', reset('texte'),
         fT(T, 'termin', 'Termin'), fT(T, 'start_titel', 'Begrüssung'), fT(T, 'start_ziel', 'Ziel', true), fT(T, 'start_frist', 'Hinweis zur Frist', true),
+        fT(T, 'start_hinweis', 'Hervorgehobener Hinweis auf der Startseite (leer = keiner)', 'big', 'Zeigt bis zur Frist z. B. Anpassungen an der Vorbereitung an.'),
         fT(T, 'anon_titel', 'Titel Anonymität'), fT(T, 'anon_regeln', 'Regeln zur Anonymität', 'big', 'Eine Regel pro Zeile.'),
         fT(T, 'protokoll_hinweis', 'Hinweis zum Protokoll (Startseite, unter den Regeln)', true),
         fT(T, 'gemeinsam_ergebnisse', 'Links und Infos zum Debriefing: Hinweis zu Ergebnissen und Live-Ansicht', true),
         fT(T, 'gate_text', 'Zugangsseite ohne Link'), fT(T, 'gate_hinweis', 'Zugangsseite: Hinweis', true)),
       sec('WhatsApp-Texte', null, fT(T, 'whatsapp', 'Einladung mit Link', 'big', 'Platzhalter {vorname} und {link} werden beim Erstellen des Links ersetzt.'),
-        fT(T, 'erinnerung', 'Erinnerung (Protokoll → «Erinnern»)', 'big', 'Platzhalter {vorname} und {frist}. Den Link kennt die App nachträglich nicht mehr.'),
-        el('div', {}, el('button', { class: 'ghost', onclick: () => { T.whatsapp = DEF.texte.whatsapp; T.erinnerung = DEF.texte.erinnerung; ch(); rr(); } }, 'Standard'))),
-      sec('Teile A–H: Titel und Beschreibung', reset('teile'), PART_IDS.map(id => el('div', { class: 'stack' }, el('span', { class: 'label', text: 'Teil ' + id }), fT(E.teile[id], 't', 'Titel'), fT(E.teile[id], 'd', 'Beschreibung', true)))),
+        fT(T, 'erinnerung', 'Erinnerung (Protokoll → «Erinnern»)', 'big', 'Platzhalter {vorname} und {frist}.'),
+        fT(T, 'anpassung', 'Hinweis auf Anpassungen (Protokoll → «Erinnern» → «Hinweis Anpassungen»)', 'big', 'Platzhalter {vorname} und {frist}.'),
+        el('div', {}, el('button', { class: 'ghost', onclick: () => { T.whatsapp = DEF.texte.whatsapp; T.erinnerung = DEF.texte.erinnerung; T.anpassung = DEF.texte.anpassung; ch(); rr(); } }, 'Standard'))),
+      sec('Teile A–G: Titel und Beschreibung', reset('teile'), PART_IDS.map(id => el('div', { class: 'stack' }, el('span', { class: 'label', text: 'Teil ' + ltr(id) }), fT(E.teile[id], 't', 'Titel'), fT(E.teile[id], 'd', 'Beschreibung', true)))),
       sec('Teil A: Funktionen und Teilnahme', null,
         fT(E.a, 'funktion_frage', 'Frage Funktion'), fT(E.a, 'funktion_hinweis', 'Hinweis'), fT(E.a, 'andere_ph', 'Feld «andere Funktion»'),
         el('div', { class: 'row' }, el('b', { text: 'Funktionen' }), reset('funktionen')),
@@ -752,12 +971,18 @@
           sub: it => el('div', { class: 'stack', style: 'padding-left:12px;border-left:3px solid var(--hair)' }, el('span', { class: 'small muted', text: 'Fragen' }),
             items(it.q = it.q || [], [{ k: 't', l: 'Frage', area: true }], { add: () => ({ id: nid(it.id + '_'), t: '' }) }))
         })),
-      sec('Teil E: Kategorien und Bereiche', null,
+      sec('Teil C: Kategorien und Bereiche (Retrospektive)', null,
         el('div', { class: 'row' }, el('b', { text: 'Kategorien' }), reset('kategorien')), items(E.kategorien, [{ k: 't', l: 'Kategorie' }], { add: () => ({ id: nid('k_'), t: '' }) }),
         el('div', { class: 'row' }, el('b', { text: 'Bereiche' }), reset('bereiche')), items(E.bereiche, [{ k: 't', l: 'Bereich' }], { add: () => ({ id: nid('r_'), t: '' }) })),
-      sec('Teil F: Runbooks', reset('runbooks'), items(E.runbooks, [{ k: 'g', l: 'Abschnitt' }, { k: 't', l: 'Runbook' }], { add: () => ({ id: nid('rb_'), g: '', t: '' }) })),
-      sec('Teil G: Fragen', reset('g'), items(E.g, [{ k: 't', l: 'Frage', area: true }], { add: () => ({ id: nid('g_'), t: '' }) })),
-      sec('Teil H: Fragen und Antworten', reset('h'),
+      sec('Teil E: Runbooks', null,
+        el('div', { class: 'row' }, el('b', { text: 'Einstiegsfragen' }), reset('rb')),
+        fT(E.rb, 'nutzung_frage', 'Frage Nutzung'), items(E.rb.nutzung, [{ k: 't', l: 'Antwort' }], { add: () => ({ id: nid('n_'), t: '' }) }),
+        fT(E.rb, 'warum_frage', 'Frage «warum nicht»'), items(E.rb.warum, [{ k: 't', l: 'Grund' }], { add: () => ({ id: nid('w_'), t: '' }) }), fT(E.rb, 'warum_ph', 'Feld Ergänzung'),
+        fT(E.rb, 'fehlte_frage', 'Frage «was hätte gefehlt»', true),
+        el('div', { class: 'row' }, el('b', { text: 'Runbooks' }), reset('runbooks')),
+        items(E.runbooks, [{ k: 'g', l: 'Abschnitt' }, { k: 't', l: 'Runbook' }], { add: () => ({ id: nid('rb_'), g: '', t: '' }) })),
+      sec('Teil F: Fragen', reset('g'), items(E.g, [{ k: 't', l: 'Frage', area: true }], { add: () => ({ id: nid('g_'), t: '' }) })),
+      sec('Teil G: Fragen und Antworten', reset('h'),
         fT(E.h, 'bereitschaft_frage', 'Frage Bereitschaft'), items(E.h.bereitschaft, [{ k: 't', l: 'Antwort' }], { add: () => ({ id: nid('h_'), t: '' }) }),
         fT(E.h, 'rolle_frage', 'Frage Wunschrolle'),
         fT(E.h, 'verf_frage', 'Frage Verfügbarkeit'), items(E.h.verf, [{ k: 't', l: 'Antwort' }], { add: () => ({ id: nid('v_'), t: '' }) }), fT(E.h, 'verf_ph', 'Feld Ergänzung'),
@@ -765,8 +990,8 @@
       sec('Links und Infos zum Debriefing: Ablauf 18.12.', reset('ablauf'), items(E.ablauf, [{ k: 'z', l: 'Zeit', w: '120px' }, { k: 't', l: 'Programmpunkt' }], { remove: true, showId: false, add: () => ({ z: '', t: '' }) })));
   }
 
-  const SECTION = { teile: 'Teile A–H', a: 'Teil A', funktionen: 'Funktionen', felder: 'Teil B: Themenfelder', phasen: 'Teil C: Phasen', bezugspunkte: 'Teil C: Bezugspunkte',
-    fragen: 'Teil D: Fragenblöcke', kategorien: 'Teil E: Kategorien', bereiche: 'Teil E: Bereiche', runbooks: 'Teil F: Runbooks', g: 'Teil G', h: 'Teil H', ablauf: 'Ablauf 18.12.' };
+  const SECTION = { teile: 'Teile A–G', a: 'Teil A', funktionen: 'Funktionen', felder: 'Teil B: Themenfelder', phasen: 'Teil C: Phasen', bezugspunkte: 'Teil C: Bezugspunkte',
+    fragen: 'Teil D: Fragenblöcke', kategorien: 'Teil C: Kategorien', bereiche: 'Teil C: Bereiche', rb: 'Teil E: Einstiegsfragen', runbooks: 'Teil E: Runbooks', g: 'Teil F', h: 'Teil G', ablauf: 'Ablauf 18.12.' };
   function changeSummary(before, after) {
     const d = diff(before, after), out = new Set();
     for (const k of Object.keys(d)) {
@@ -798,7 +1023,7 @@
   function route() {
     if (!S.me) return;
     const h = (location.hash || '#start').slice(1);
-    if (h.startsWith('teil-')) return viewPart(h.slice(5).toUpperCase());
+    if (h.startsWith('teil-')) { const x = h.slice(5).toUpperCase(); return viewPart(FROM_SHOWN[x] || x); }
     if (h === 'gemeinsam') return viewShared();
     if (h === 'admin') return viewAdmin();
     if (h === 'texte') return viewTexte();

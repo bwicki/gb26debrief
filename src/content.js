@@ -9,24 +9,26 @@ window.GB26_DEFAULT = {
     start_ziel: 'Ziel: festhalten, was sich bewährt hat; benennen, wo Lücken waren; Massnahmen für den GB27 in Münster (09.–18.09.2027) festlegen. Die Inhalte erfassen wir vorher schriftlich, am Termin wird eingeordnet, priorisiert und entschieden.',
     start_frist: 'Persönliche Vorbereitung: 45–60 Minuten, bis {frist}. Entwürfe bleiben in diesem Browser gespeichert, bis du sie speicherst oder abschickst.',
     anon_titel: 'Mit Namen oder anonym',
-    anon_regeln: 'Für jeden der Teile B–G wählst du, ob du ihn mit Namen oder anonym abgibst. Teil A gehört zu deiner Person, Teil H ist vertraulich und nur für Balthasar Wicki sichtbar.\nAnonyme Einträge werden ohne Name, ohne Kennung, ohne IP-Adresse und ohne Zeitstempel gespeichert und erst nach der Frist angezeigt – auch dem Admin.\nEin anonym abgeschickter Teil lässt sich nicht mehr ändern, weil dafür eine Verbindung zu dir nötig wäre. Teile mit Namen kannst du bis zur Frist ändern.\nBei anonymen Einträgen entscheidest du, ob deine Funktion angezeigt wird. Bei Funktionen mit wenigen Personen macht die Funktion dich erkennbar; auch Freitext kann Rückschlüsse erlauben.',
+    anon_regeln: 'Für jeden der Teile B–F wählst du, ob du ihn mit Namen oder anonym abgibst. Teil A gehört zu deiner Person, Teil G ist vertraulich und nur für Balthasar Wicki sichtbar.\nAnonyme Einträge werden ohne Name, ohne Kennung, ohne IP-Adresse und ohne Zeitstempel gespeichert und erst nach der Frist angezeigt – auch dem Admin.\nEin anonym abgeschickter Teil lässt sich nicht mehr ändern, weil dafür eine Verbindung zu dir nötig wäre. Teile mit Namen kannst du bis zur Frist ändern.\nBei anonymen Einträgen entscheidest du, ob deine Funktion angezeigt wird. Bei Funktionen mit wenigen Personen macht die Funktion dich erkennbar; auch Freitext kann Rückschlüsse erlauben.',
     protokoll_hinweis: 'Für die Vorbereitung sieht Balthasar, wann Du die Seite geöffnet und Teile mit Namen gespeichert hast. Ob und wann Du einen Teil anonym abschickst, wird nicht festgehalten.',
+    start_hinweis: 'Neu seit 1. Dezember: Aufgrund von Rückmeldungen aus dem Command Center habe ich die Vorbereitung angepasst. In Teil B sind «Lufträume» und «Operations» sowie «Sicherheit & Terrain» und «Konkurrenz & Race Center» jetzt getrennt. Die Landephase gehört neu in den Zeitstrahl. Zeitstrahl und Retrospektive sind in Teil C zusammengelegt und nach Fahrtphasen und Notion-Einträgen gegliedert. Bei den Runbooks frage ich zuerst, ob Du sie überhaupt genutzt hast. Was Du schon ausgefüllt hast, bleibt erhalten; geänderte Teile sind mit «bitte prüfen» markiert. Anonym abgeschickte Teile kannst Du mit einem anonymen Nachtrag ergänzen.',
     gemeinsam_ergebnisse: 'Die Auswertung der persönlichen Vorbereitung erscheint hier ab 15.12.2026; die Live-Ansicht für das stille Schreiben und die Punktevergabe am 18.12.2026.',
     gate_text: 'Bitte öffne den persönlichen Link aus deiner Einladung.',
     gate_hinweis: 'Zugang nur mit persönlicher Einladung. Den Link erhältst du von Balthasar Wicki per WhatsApp.',
     erinnerung: 'Hallo {vorname}\n\nKurze Erinnerung an die persönliche Vorbereitung für das Debriefing GB26 am 18.12. – bitte bis {frist} ausfüllen (45–60 Minuten). Den persönlichen Link findest Du in meiner ersten Nachricht.\n\nBalthasar',
+    anpassung: 'Guten Tag lieber {vorname}\n\nEin kurzes Update zum *Debriefing GB26*: Dank Rückmeldungen aus dem Command Center habe ich die persönliche Vorbereitung an einigen Stellen verbessert.\n\n• *Teil B:* «Lufträume» und «Operations» sowie «Sicherheit & Terrain» und «Konkurrenz & Race Center» sind jetzt getrennt. Die Landephase ist neu im Zeitstrahl.\n• *Teil C:* Zeitstrahl und Retrospektive sind zusammengelegt und nach Fahrtphasen und Notion-Einträgen gegliedert.\n• *Runbooks:* Zuerst kommt die Frage, ob Du sie überhaupt genutzt hast.\n\n*Hast Du schon ausgefüllt?* Deine Antworten bleiben erhalten. Die geänderten Teile sind mit «bitte prüfen» markiert. Ich wäre froh, wenn Du sie kurz anschaust. Anonym abgeschickte Teile kannst Du mit einem anonymen Nachtrag ergänzen.\n*Noch nicht angefangen?* Dann gilt einfach die neue Fassung.\n\nDein persönlicher Link bleibt derselbe. Frist: {frist}.\n\nHerzlichen Dank!\nBalthasar',
     whatsapp: 'Hallo {vorname}\n\nFür das Debriefing GB26 am Freitag, 18.12.2026, 15:00–18:00 an der Uni Bern (auch über Zoom) bitte ich dich, bis 09.12. die Fragen zur persönlichen Vorbereitung auszufüllen (45–60 Minuten). Dein persönlicher Zugang:\n{link}\n\nDer Link ist nur für dich. Jeden Teil kannst du mit Namen oder anonym abgeben.\n\nBalthasar'
   },
 
   teile: {
     A: { t: 'Person & Funktion', d: 'Deine Funktion(en) am GB26 und deine Teilnahme am 18.12.' },
     B: { t: 'Gesamtteam', d: 'Bewertung 1–5 je Themenfeld mit Kommentar. 1 = ungenügend, 5 = sehr gut, «k. A.» = kann ich nicht beurteilen.' },
-    C: { t: 'Zeitstrahl', d: 'Markiere Momente, in denen es aus deiner Sicht gut (grün) oder schlecht (rot) lief – je mit einem Satz.' },
+    C: { t: 'Zeitstrahl & Retrospektive', d: 'Was lief gut, was nicht – entlang der Fahrt. Erfasse Deine Einträge bei der passenden Fahrtphase oder beim Notion-Eintrag, direkt auf der Karte oder unter «Ganze Fahrt / übergreifend». Je Eintrag ein Gedanke.' },
     D: { t: 'Fachbereich', d: 'Fragen zu deiner Funktion. Die Fragenblöcke richten sich nach Teil A; du kannst weitere Blöcke dazunehmen.' },
-    E: { t: 'Retrospektive', d: 'Einträge wie im Retrospektive-Board des Command Centers. Rückmeldungen über die Bereichsgrenzen sind ausdrücklich erwünscht.' },
-    F: { t: 'Runbooks', d: 'Je Runbook aus Notion: genutzt, tauglich, Anpassung nötig.' },
+    E: { t: 'Retrospektive (seit 0.3.0 in Teil C)', d: 'Einträge wie im Retrospektive-Board des Command Centers. Rückmeldungen über die Bereichsgrenzen sind ausdrücklich erwünscht.' },
+    F: { t: 'Runbooks', d: 'Zuerst: Hast Du Runbooks während der Fahrt überhaupt genutzt? Falls ja: je Runbook aus Notion genutzt, tauglich, Anpassung nötig.' },
     G: { t: 'Ausblick GB27', d: 'GB27 in Münster, 09.–18.09.2027.' },
-    H: { t: 'Vertraulich', d: 'Nur für Balthasar Wicki sichtbar und mit den Teilen B–G nicht verknüpft.' }
+    H: { t: 'Vertraulich', d: 'Nur für Balthasar Wicki sichtbar und mit den Teilen B–F nicht verknüpft.' }
   },
 
   a: {
@@ -60,9 +62,13 @@ window.GB26_DEFAULT = {
     { id: '1', t: 'Strategie & Entscheidfindung', d: 'Strategie-Optionen, Entscheidzeitpunkte, Verabschiedung und Weitergabe der Strategie' },
     { id: '2', t: 'Meteorologie', d: 'Grosswetterlage, Szenarien mit Wahrscheinlichkeiten, Nowcasting, Startfenster, Landesituation' },
     { id: '3', t: 'Trajektorien & Flugmodellierung', d: 'NETBAT, Ensemble, deterministische Trajektorien, Erreichbarkeit, Abgleich Modell–Fahrt' },
-    { id: '4', t: 'Luftraum & Operations', d: 'Lufträume, Freigaben, ATC-Unterstützung, Ressourcenverbrauch im Korb, Abweichungen von der Trajektorie' },
-    { id: '5', t: 'Sicherheit, Terrain & Konkurrenz', d: 'Notlandemöglichkeiten, Terrain, Stromleitungen, Konkurrenzanalyse' },
-    { id: '6', t: 'Landephase', d: 'Landevorbereitung, Landeanfahrt, Landenachbereitung' },
+    { id: '4', t: 'Luftraum & Operations', d: 'Lufträume, Freigaben, ATC-Unterstützung, Ressourcenverbrauch im Korb, Abweichungen von der Trajektorie', aus: true },
+    { id: '4a', t: 'Lufträume & Freigaben', d: 'Lufträume, Freigaben, ATC-Unterstützung' },
+    { id: '4b', t: 'Operations', d: 'Ressourcenverbrauch im Korb, Abweichungen von den Modelltrajektorien; Kommunikation mit dem Korb' },
+    { id: '5', t: 'Sicherheit, Terrain & Konkurrenz', d: 'Notlandemöglichkeiten, Terrain, Stromleitungen, Konkurrenzanalyse', aus: true },
+    { id: '5a', t: 'Sicherheit & Terrain', d: 'Sicherheitslandemöglichkeiten, Terrain, Stromleitungen und andere terrestrische Hindernisse' },
+    { id: '5b', t: 'Konkurrenz & Race Center', d: 'Konkurrenzanalyse; Zusammenarbeit mit dem Race-Commandcenter in Gladbeck' },
+    { id: '6', t: 'Landephase', d: 'Landevorbereitung, Landeanfahrt, Landenachbereitung (seit 0.3.0 im Zeitstrahl, Teil C)', aus: true },
     { id: '7', t: 'Kommunikation & Lagebild', d: 'Capcom, Chasecom, Zello, Briefings für die Piloten, Lageinformation zum Rennverlauf, Reporting' },
     { id: '8', t: 'Zusammenarbeit Korb – Command Center – Verfolger', d: 'Rückmeldungen zur Arbeit der Piloten und der Verfolger; Bedarf an Ausrüstung und Prozessen im Korb' },
     { id: '9', t: 'Verfolger', d: 'Ziele und Navigation, Fahrzeiten, Fähren, Grenzen, Fahrerwechsel, Sondenstart, Rückholung' },
@@ -144,6 +150,16 @@ window.GB26_DEFAULT = {
   bereiche: [
     { id: 'cc', t: 'Command Center' }, { id: 'piloten', t: 'Piloten' }, { id: 'verfolger', t: 'Verfolger' }, { id: 'gesamt', t: 'Gesamtteam' }
   ],
+
+  rb: {
+    nutzung_frage: 'Hast Du während der Fahrt Runbooks genutzt?',
+    nutzung: [{ id: 'ja', t: 'ja' }, { id: 'einzelne', t: 'einzelne' }, { id: 'nein', t: 'nein' }],
+    warum_frage: 'Warum nicht – oder nur einzelne?',
+    warum: [{ id: 'lage', t: 'Lage passte nicht zu den Runbooks' }, { id: 'zeit', t: 'keine Zeit' }, { id: 'unbekannt', t: 'kannte sie nicht oder fand sie nicht' },
+      { id: 'umfang', t: 'zu umfangreich' }, { id: 'anderes', t: 'anderes' }],
+    warum_ph: 'Ergänzung',
+    fehlte_frage: 'Welches Runbook hätte gefehlt – oder wie müsste eines aussehen, damit Du es in einer ähnlichen Lage nutzt?'
+  },
 
   runbooks: [
     { id: 'rb01', g: 'A  Lernen', t: 'Retrospektive' },

@@ -8,9 +8,12 @@
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.2.9';
+const VERSION = '0.3.0';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
+// Seit 0.3.0 sichtbar A–G: die Retrospektive (intern E) ist Teil von C; intern F, G, H heissen sichtbar E, F, G
+const SHOWN = { F: 'E', G: 'F', H: 'G' };
+const DATA_V = 3;   // Fassung der Antworten seit der Umstellung 0.3.0
 const MAX_DATA = 64 * 1024;
 const MAX_CONTENT = 256 * 1024;
 const MAX_IMAGE_B64 = 1400 * 1024;   // Bild als Base64 (D1-Zeile höchstens 2 MB)
@@ -153,7 +156,7 @@ async function route(req, env, url) {
       const d = data((await body(req)).data);
       await env.DB.prepare('INSERT INTO named (participant_id, part, data, updated) VALUES (?, ?, ?, ?) ON CONFLICT(participant_id, part) DO UPDATE SET data = excluded.data, updated = excluded.updated')
         .bind(me.id, part, d, today()).run();
-      await logEvent(env, 'teilnahme', me, `Teil ${part} mit Namen gespeichert`);
+      await logEvent(env, 'teilnahme', me, `Teil ${SHOWN[part] || part} mit Namen gespeichert`);
       return json({ ok: true, updated: today() });
     }
     if (M === 'DELETE') { await env.DB.prepare('DELETE FROM named WHERE participant_id = ? AND part = ?').bind(me.id, part).run(); return json({ ok: true }); }
@@ -173,7 +176,7 @@ async function route(req, env, url) {
     const d = data((await body(req)).data);
     await env.DB.prepare('INSERT INTO confidential (participant_id, data, updated) VALUES (?, ?, ?) ON CONFLICT(participant_id) DO UPDATE SET data = excluded.data, updated = excluded.updated')
       .bind(me.id, d, today()).run();
-    await logEvent(env, 'teilnahme', me, 'Teil H gespeichert');
+    await logEvent(env, 'teilnahme', me, 'Teil G (vertraulich) gespeichert');
     return json({ ok: true, updated: today() });
   }
   if (p === '/api/done' && M === 'POST') {
@@ -256,13 +259,16 @@ async function route(req, env, url) {
     if (sub[0] === 'participants') {
       if (sub.length === 1 && M === 'GET') {
         const r = await env.DB.prepare('SELECT id, name, funktion, team, is_admin, link_state, done, sort FROM participants ORDER BY sort, name').all();
-        const parts = await env.DB.prepare('SELECT participant_id, part FROM named').all();
+        const parts = await env.DB.prepare("SELECT participant_id, part, coalesce(json_extract(data, '$.v'), 0) AS v FROM named").all();
         const conf = await env.DB.prepare('SELECT participant_id FROM confidential').all();
-        const np = {}; for (const x of parts.results) (np[x.participant_id] = np[x.participant_id] || []).push(x.part);
+        const np = {}, nv = {};
+        for (const x of parts.results) { (np[x.participant_id] = np[x.participant_id] || []).push(x.part); (nv[x.participant_id] = nv[x.participant_id] || {})[x.part] = x.v; }
+        // seit der Umstellung noch nicht geprüft: mit Namen gespeicherte Teile B, C, F in alter Fassung; Retrospektive (E) noch nicht in C übernommen
+        const review = id => { const v = nv[id] || {}, r = ['B', 'C', 'F'].filter(p => p in v && v[p] < DATA_V); if ('E' in v && !(v.C >= DATA_V) && !r.includes('C')) r.push('C'); return r.sort(); };
         const cf = new Set(conf.results.map(x => x.participant_id));
         const sn = {}; for (const x of (await env.DB.prepare('SELECT participant_id, first, last FROM seen').all()).results) sn[x.participant_id] = x;
         const lk = new Set((await env.DB.prepare('SELECT participant_id FROM links').all()).results.map(x => x.participant_id));
-        return json({ ok: true, participants: r.results.map(x => ({ ...x, is_admin: x.is_admin === 1, rolle: ROLE[x.is_admin] || 'teilnehmer', done: !!x.done, named_parts: (np[x.id] || []).sort(), confidential: cf.has(x.id),
+        return json({ ok: true, participants: r.results.map(x => ({ ...x, is_admin: x.is_admin === 1, rolle: ROLE[x.is_admin] || 'teilnehmer', done: !!x.done, named_parts: (np[x.id] || []).sort(), review: review(x.id), confidential: cf.has(x.id),
           first_seen: sn[x.id] ? sn[x.id].first : null, last_seen: sn[x.id] ? sn[x.id].last : null,
           link_stored: x.link_state === 'aktiv' && lk.has(x.id) })) });
       }

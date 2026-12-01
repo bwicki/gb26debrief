@@ -1,6 +1,11 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.2.9 · README Dok. 261130-02**
+**App 0.3.0 · README Dok. 261201-01**
+
+**Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
+«Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
+Zeitstrahl und Retrospektive in Teil C vereint, nach Fahrtphasen und Notion-Einträgen gegliedert, mit Karte;
+Runbooks mit Einstiegsfrage. Sichtbar heissen die Teile jetzt A–G (siehe «Teile und Buchstaben»).
 
 Begriffe ab 0.2.9: «Persönliche Vorbereitung» (vorher «Hausaufgabe») und «Links und Infos zum Debriefing» (vorher
 «Gemeinsam»); die Adresse `#gemeinsam` bleibt, damit bestehende Links funktionieren.
@@ -20,20 +25,66 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
 
 | Seite | Inhalt | Stand |
 |---|---|---|
-| `#start` | Übersicht, Status der Teile A–H, «Persönliche Vorbereitung als abgeschlossen melden», Regeln zur Anonymität, Hinweis zum Protokoll | 0.2.9 |
-| `#teil-A` … `#teil-H` | Persönliche Vorbereitung: A Person & Funktion, B Gesamtteam, C Zeitstrahl, D Fachbereich, E Retrospektive, F Runbooks, G Ausblick GB27, H vertraulich | 0.2.7 |
+| `#start` | Übersicht, Status der Teile A–G (inkl. «geändert – bitte prüfen» / «Nachtrag möglich»), hervorgehobener Hinweis (`texte.start_hinweis`), «Persönliche Vorbereitung als abgeschlossen melden», Regeln zur Anonymität, Hinweis zum Protokoll | 0.3.0 |
+| `#teil-A` … `#teil-G` | Persönliche Vorbereitung: A Person & Funktion, B Gesamtteam, C Zeitstrahl & Retrospektive (mit Karte), D Fachbereich, E Runbooks, F Ausblick GB27, G vertraulich. Die Adresse trägt den sichtbaren Buchstaben | 0.3.0 |
 | `#gemeinsam` | «Links und Infos zum Debriefing» (bis 0.2.8 «Gemeinsam»): Unterlagen (Admin und Redaktion fügen hinzu und entfernen), Ablauf 18.12.; Ergebnisse ab 15.12. und Live-Ansicht am 18.12. folgen | 0.2.9 |
 | `#admin` | Teilnehmende, Rolle Redaktion, persönliche Links (WhatsApp, Kopieren, bestehenden Link nochmals verschicken, Widerrufen), Frist, Auswertung als JSON, Bilder für das Polaroid | 0.2.6 |
-| `#protokoll` | nur Admin: Stand je Person (Link erstmals geöffnet, zuletzt aktiv, Teile mit Namen, abgeschlossen), «Erinnern» per WhatsApp, Ereignisse und Systemmeldungen. Stand nach Kalendertagen: heute / gestern / vorgestern / diese Woche / letzte Woche / vor n Wochen aktiv (Woche Montag–Sonntag, Ortszeit); ab 4 Tagen gelb | 0.2.8 |
+| `#protokoll` | nur Admin: Stand je Person (Link erstmals geöffnet, zuletzt aktiv, Teile mit Namen, «prüfen: …» für seit 0.3.0 nicht geprüfte Teile, abgeschlossen), «Erinnern» per WhatsApp mit den Vorlagen «Erinnerung» und «Hinweis Anpassungen», Ereignisse und Systemmeldungen. Stand nach Kalendertagen: heute / gestern / vorgestern / diese Woche / letzte Woche / vor n Wochen aktiv (Woche Montag–Sonntag, Ortszeit); ab 4 Tagen gelb | 0.2.8 |
 | `#texte` | Admin und Redaktion: alle Texte und Listen der Oberfläche bearbeiten | 0.1.2 |
+
+## Teile und Buchstaben (seit 0.3.0)
+
+Die Daten hängen an internen Kennungen, die gleich bleiben. Sichtbar (Navigation, Titel, Adresse, Protokoll):
+
+| intern | sichtbar | Teil |
+|---|---|---|
+| A, B, C, D | A, B, C, D | Person & Funktion, Gesamtteam, Zeitstrahl & Retrospektive, Fachbereich |
+| E | – | Retrospektive bis 0.2.9; seit 0.3.0 in C übernommen |
+| F, G, H | E, F, G | Runbooks, Ausblick GB27, vertraulich |
+
+`src/app.js` (`SHOWN`, `FROM_SHOWN`, `ltr()`) und `worker/src/index.js` (`SHOWN`, nur für die Protokollmeldungen).
+
+## Umstellung 0.3.0: alte und neue Fassung
+
+* Antworten tragen ab 0.3.0 `v: 3`. Mit Namen gespeicherte Teile B, C, E (intern F) ohne `v: 3` gelten als
+  «geändert – bitte prüfen»: Hinweis in der Schrittleiste und oben im Teil; nach dem nächsten Speichern weg. Das
+  Protokoll zeigt sie je Person als «prüfen: …» (Worker: `review` in `GET /api/admin/participants`).
+* **Teil B:** Felder `4`, `5`, `6` sind ausgeblendet (`aus`), ihre Antworten bleiben. Neu `4a` Lufträume & Freigaben,
+  `4b` Operations, `5a` Sicherheit & Terrain, `5b` Konkurrenz & Race Center. Unter 4a/4b bzw. 5a/5b steht die
+  bisherige Bewertung des zusammengefassten Felds als Hinweis; die Bewertung der Landephase (`6`) erscheint in Teil C
+  bei der Phase L. Die Auswertung muss alte (4, 5, 6) und neue Felder getrennt führen.
+* **Teil C** (`d.eintraege`: Phase, Kategorie, Bereich, Notion-Eintrag `bez`, Zeitpunkt, Text, optional `pos`):
+  Beim Öffnen werden alte Markierungen übernommen (grün → «Beibehalten», rot → «Vermeiden», mit `pruefen`) und
+  Einträge der bisherigen Retrospektive (Entwurf oder mit Namen) unter «Ganze Fahrt / übergreifend» (`mergedE`).
+  Nach dem Speichern oder anonymen Absenden von C wird die namentliche Retrospektive (intern E) gelöscht.
+  Kategorien und Bereiche sind die bisherigen Listen der Retrospektive (unter «Texte»).
+* **Runbooks:** Einstiegsfrage «genutzt? ja / einzelne / nein», bei «nein»/«einzelne» Gründe und Ergänzung, immer
+  «was hätte gefehlt»; bei «nein» ist die Tabelle eingeklappt. Texte unter «Texte → Teil E: Runbooks» (`rb`).
+* **Anonym abgeschickt:** bleibt gesperrt (keine Verbindung zur Person). Nur der Browser, mit dem abgeschickt wurde,
+  zeigt «geändert – Nachtrag möglich» (Abgabe ohne `sentv`); der Nachtrag ist ein weiterer anonymer Eintrag.
+* Hinweistexte: `texte.start_hinweis` (Startseite, bis zur Frist) und `texte.anpassung` (WhatsApp, Protokoll →
+  «Erinnern» → «Hinweis Anpassungen»).
+
+## Karte in Teil C
+
+* Trajektorie `data/track-gb26.json`: aus analyze.wicki.aero (Ansicht `5SSK3D2U`), alle 120 s vom Start
+  (29.08.2026 01:31 MESZ) bis zur Landung (30.08.2026 18:34 MESZ), 1'233 Punkte als Encoded Polyline (8 KB).
+* Phasengrenzen (MESZ, in derselben Datei, frei anpassbar): Startnacht bis Sa 06:30, Sa 29.08. bis 20:00, Nacht bis
+  So 05:30, So 30.08. bis 17:00, danach Schlussphase & Landung. Die Bezugspunkte aus Notion werden über ihre Uhrzeit
+  («LT» = MESZ) auf die Trajektorie gesetzt; ohne Uhrzeit oder ausserhalb der Fahrt erscheinen sie nur in der Liste.
+* Leaflet 1.9.4 liegt in `vendor/leaflet/` (BSD-2-Clause) und wird nur in Teil C geladen. Kartenkacheln von
+  OpenStreetMap (tile.openstreetmap.org, Quellenangabe in der Karte): Der Browser der Person lädt sie direkt; an
+  unseren Server geht dabei nichts, und anonyme Einträge bleiben ohne IP-Adresse gespeichert.
+* Klick nahe der Trajektorie (30 px) legt einen Eintrag mit Phase, Zeit und Ort an; Klick auf einen weissen Punkt
+  einen Eintrag zum Notion-Eintrag. Eigene Einträge mit Ort erscheinen als Punkt in der Farbe ihrer Kategorie.
 
 ## Gestaltung
 
-* Teil C: Wahl grün/rot farbig (grün/rot gefüllt). Umschalter (`.seg`) werden nie zusammengequetscht – vor 0.2.7
+* Teil C: Kategorie als farbiger Rand je Eintrag (Beibehalten/Kudos grün, Vermeiden rot, Weiter tun blau, Ideen grau). Umschalter (`.seg`) werden nie zusammengequetscht – vor 0.2.7
   rutschte «rot» in schmalen Fenstern (Firefox schon bei üblicher Breite) unter das Feld «Zeitpunkt» und war nicht
   anklickbar.
-* Symbole A–H im Zweiton-Stil (Linie auf versetztem gelbem Feld, aktiver Teil rötlich), in `src/app.js` (`GLYPH`).
-* Polaroid: Start, Teile A–H und «Links und Infos» zeigen oben rechts ein Zufallsbild als schräg aufgelegtes Polaroid, das
+* Symbole der Teile im Zweiton-Stil (Linie auf versetztem gelbem Feld, aktiver Teil rötlich), in `src/app.js` (`GLYPH`).
+* Polaroid: Start, Teile A–G und «Links und Infos» zeigen oben rechts ein Zufallsbild als schräg aufgelegtes Polaroid, das
   über den Kasten darüber und darunter reicht; dort ist rechts Platz freigehalten, damit es keine Schrift verdeckt.
   Das Bild wechselt bei jedem Seitenwechsel (z. B. «weiter» oder Klick auf einen Teil) und sonst alle 2.5 Minuten,
   mit Überblenden und jedes Mal anderem Winkel (2–6°, mindestens 2.5° Unterschied); das nächste Bild ist vorgeladen.
@@ -49,7 +100,7 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
 ## Protokoll
 
 * Tabelle `events`: `teilnahme` = Link erstmals geöffnet, Seite geöffnet (höchstens alle 30 Minuten je Person),
-  Teil mit Namen gespeichert, Teil H gespeichert, Abschluss gemeldet/zurückgenommen; `system` = Texte gespeichert
+  Teil mit Namen gespeichert, Teil G (vertraulich) gespeichert, Abschluss gemeldet/zurückgenommen; `system` = Texte gespeichert
   (mit geänderten Abschnitten), Unterlagen, Bilder, Personen, Links, Redaktion, Frist – jeweils mit Name;
   `fehler` = Fehlermeldungen der Oberfläche mit Name (`POST /api/log`; gleiche Meldung höchstens einmal pro Minute,
   bei fehlender Verbindung später nachgereicht; Fehler beim anonymen Absenden werden nicht gemeldet).
@@ -62,7 +113,7 @@ GB26-Logo; `robots.txt` sperrt Suchmaschinen, lässt aber WhatsApp und facebooke
 
 | Rolle | `participants.is_admin` | darf |
 |---|---|---|
-| Admin | 1 | alles: Teilnehmende, Links, Frist, Auswertung (auch Teil H), Unterlagen, Texte |
+| Admin | 1 | alles: Teilnehmende, Links, Frist, Auswertung (auch Teil G, vertraulich), Unterlagen, Texte |
 | Redaktion | 2 | persönliche Vorbereitung wie alle, dazu `#texte` (alle Texte, Listen, Ablauf) und Unterlagen unter «Links und Infos zum Debriefing» (`POST /api/docs`, `DELETE /api/docs/:id`); keine Antworten, keine Links, keine Admin-Seite |
 | Teilnehmende | 0 | eigene persönliche Vorbereitung, «Links und Infos zum Debriefing» |
 
@@ -72,7 +123,7 @@ dort nicht ändern.
 ## Texte und Listen
 
 * Standard: `src/content.js` (`GB26_DEFAULT`). Unter `#texte` bearbeitet der Admin Texte, WhatsApp-Vorlage,
-  Titel und Beschreibung der Teile A–H, Funktionen, Themenfelder, Phasen, Bezugspunkte, Fragenblöcke mit Fragen,
+  Titel und Beschreibung der Teile A–G, Funktionen, Themenfelder, Phasen, Bezugspunkte, Fragenblöcke mit Fragen,
   Kategorien, Bereiche, Runbooks, Fragen G und H, Ablauf. Platzhalter: `{vorname}`, `{frist}`, `{link}`.
 * Gespeichert werden nur die Abweichungen vom Standard, in D1 `settings` (`k = 'content'`); sie gelten sofort für
   alle. «Alles auf Standard» und Speichern löscht den Eintrag. Export/Import als JSON.
@@ -106,8 +157,8 @@ dort nicht ändern.
 | Daten | Tabelle | Bezug zur Person | sichtbar für |
 |---|---|---|---|
 | Teile A–G mit Namen | `named` | ja (Datum ohne Uhrzeit) | Admin (Auswertung) |
-| Teile B–G anonym | `anon` | **nein**: keine Personenkennung, kein Zeitstempel, keine IP, zufällige Kennung, `WITHOUT ROWID` | Admin erst nach der Frist |
-| Teil H vertraulich | `confidential` | ja, getrennt von B–G | nur Admin |
+| Teile B–F anonym (intern B–G) | `anon` | **nein**: keine Personenkennung, kein Zeitstempel, keine IP, zufällige Kennung, `WITHOUT ROWID` | Admin erst nach der Frist |
+| Teil G vertraulich (intern H) | `confidential` | ja, getrennt von B–F | nur Admin |
 | Abgeschlossen ja/nein | `participants.done` | ja, ohne Zeit | Admin |
 | Protokoll | `events`, `seen` | ja, mit Zeit – ohne anonymes Absenden | Admin |
 | Persönliche Links | `links` | ja (Zugang der Person) | Admin, Abruf protokolliert |
