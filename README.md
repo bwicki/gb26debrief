@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.3.0 · README Dok. 261201-01**
+**App 0.3.1 · README Dok. 261201-02**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -75,6 +75,9 @@ Die Daten hängen an internen Kennungen, die gleich bleiben. Sichtbar (Navigatio
 * Leaflet 1.9.4 liegt in `vendor/leaflet/` (BSD-2-Clause) und wird nur in Teil C geladen. Kartenkacheln von
   OpenStreetMap (tile.openstreetmap.org, Quellenangabe in der Karte): Der Browser der Person lädt sie direkt; an
   unseren Server geht dabei nichts, und anonyme Einträge bleiben ohne IP-Adresse gespeichert.
+* OpenStreetMap sperrt Kachelabrufe ohne Referer («Access blocked», Nutzungsrichtlinie). Die Seite sendet sonst
+  keinen Referer (`no-referrer` in `index.html`); seit 0.3.1 erhalten nur die Kacheln `referrerPolicy: 'strict-origin'`,
+  also den Ursprung `https://gb26debrief.wicki.aero/` ohne Pfad. CARTO-Kacheln gehen nicht mehr ohne API-Schlüssel.
 * Klick nahe der Trajektorie (30 px) legt einen Eintrag mit Phase, Zeit und Ort an; Klick auf einen weissen Punkt
   einen Eintrag zum Notion-Eintrag. Eigene Einträge mit Ort erscheinen als Punkt in der Farbe ihrer Kategorie.
 

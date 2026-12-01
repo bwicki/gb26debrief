@@ -467,7 +467,10 @@
     if (MAP.map) { try { MAP.map.remove(); } catch (e) { /* alte Karte schon weg */ } }
     box.replaceChildren();
     const map = MAP.map = Lf.map(box, { scrollWheelZoom: false, zoomSnap: 0.5 });
-    Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 14, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+    // OpenStreetMap verlangt einen Referer; die Seite sendet sonst keinen (index.html: no-referrer). Nur die Kacheln
+    // erhalten deshalb den Ursprung «https://gb26debrief.wicki.aero/» – keinen Pfad, keine Adresse mit Kennung.
+    Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 14, referrerPolicy: 'strict-origin',
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
     const newAt = t => {
       const p = posAt(tr, t);
       d.eintraege.push({ phase: phaseAt(tr, t), kat: '', bereich: '', bez: '', zeit: ltText(tr, t), text: '', pos: [+p[0].toFixed(5), +p[1].toFixed(5)] });
