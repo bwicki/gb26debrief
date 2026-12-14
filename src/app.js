@@ -745,10 +745,10 @@
         try {
           const h = await API.wiki.hist(x.id);
           box.replaceChildren(el('h3', { text: 'Änderungen an diesem Abschnitt' }),
-            h.length < 2 ? el('p', { class: 'note', text: 'Noch keine Änderungen – das ist die erste Fassung.' }) : h.slice(1).map((v, k) => el('div', { class: 'wkver' },
+            ...(h.length < 2 ? [el('p', { class: 'note', text: 'Noch keine Änderungen – das ist die erste Fassung.' })] : h.slice(1).map((v, k) => el('div', { class: 'wkver' },
               el('div', { class: 'small muted', text: `Fassung ${v.rev} · ${v.by} · ${dtm(v.at)}` }),
               h[k].title !== v.title ? el('div', { class: 'small' }, 'Titel: ', el('del', { text: h[k].title }), ' ', el('ins', { text: v.title })) : null,
-              el('div', { class: 'wkdiff' }, wordDiff(h[k].body, v.body).map(([t, w]) => t === '=' ? w : el(t === '+' ? 'ins' : 'del', { text: w }))))).reverse());
+              el('div', { class: 'wkdiff' }, wordDiff(h[k].body, v.body).map(([t, w]) => t === '=' ? w : el(t === '+' ? 'ins' : 'del', { text: w }))))).reverse()));
           box.hidden = false;
         } catch (e) { err(e); }
       };
