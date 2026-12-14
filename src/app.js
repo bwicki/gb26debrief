@@ -720,8 +720,17 @@
   async function viewPreread(keep) {
     if (!keep) { if (WK.edit || WK.add) dirty = false; WK = { edit: null, add: null }; shell('preread', el('h1', { text: 'Pre-Read und Traktandenliste' }), el('div', { class: 'card', text: 'Wird geladen …' })); }
     let W;
-    try { W = await API.wiki.get(); } catch (e) { err(e); return; }
+    let PK = [];
+    try { [W, PK] = await Promise.all([API.wiki.get(), API.park().catch(() => [])]); } catch (e) { err(e); return; }
     const reload = () => viewPreread(true);
+    const pkd = { text: '' };
+    const parkCard = el('section', { class: 'card stack', id: 'parkplatz' }, el('h2', { text: 'Parkplatz' }),
+      el('p', { text: 'Hinweise, Wünsche und Themen, die in keinem Abschnitt Platz haben oder für die am 18.12. die Zeit nicht reicht. Schon jetzt eintragen – der Parkplatz steht am Debriefing auf dem Beamer und wird dort weitergeführt.' }),
+      PK.length ? el('div', { class: 'stack' }, PK.map(x => el('div', { class: 'pk' + (x.done ? ' done' : '') }, el('span', { text: x.text }), el('span', { class: 'small muted', text: ' · ' + x.by + ' · ' + dtm(x.at) }),
+        S.me.admin ? el('button', { class: 'ghost noprint', onclick: async () => { try { await API.admin.deletePark(x.id); reload(); } catch (e) { err(e); } } }, 'entfernen') : null)))
+        : el('p', { class: 'note', text: 'Noch nichts parkiert.' }),
+      el('div', { class: 'stack noprint' }, ta(pkd, 'text', () => {}, 'Thema, Hinweis oder Wunsch (erscheint mit Deinem Namen)'),
+        el('div', {}, el('button', { class: 'sec', onclick: async () => { try { await API.addPark(pkd.text); msg('Auf den Parkplatz gesetzt.'); reload(); } catch (e) { err(e); } } }, 'Parkieren'))));
     const notes = sid => W.notes.filter(n => n.sid === sid);
     const hint = 'Auszeichnung: ### Zwischentitel · - Aufzählung · **fett** · Tabellenzeile: | Spalte | Spalte |';
     function editor(x, isNew) {
@@ -789,8 +798,10 @@
           el('p', { text: 'Das Pre-Read fasst die persönlichen Vorbereitungen zusammen. Es ist ein gemeinsames Arbeitspapier: Alle können jeden Abschnitt bearbeiten, Abschnitte einfügen und kommentieren. Jede Änderung ist mit Namen und Zeitpunkt sichtbar; frühere Fassungen gehen nicht verloren.' }),
           el('div', { class: 'row' },
             el('button', { class: 'sec', onclick: () => window.print() }, 'Drucken / als PDF speichern'),
+            el('a', { class: 'btn sec', href: '#parkplatz', onclick: e => { e.preventDefault(); document.getElementById('parkplatz').scrollIntoView({ behavior: 'smooth' }); } }, 'Parkplatz' + (PK.length ? ` (${PK.length})` : '')),
             el('span', { class: 'note', text: `${changed} von ${W.sections.length} Abschnitten geändert · ${W.notes.length} Kommentare` }))]
           : el('p', { class: 'note', text: 'Das Pre-Read ist noch nicht freigegeben. Es erscheint hier, sobald es bereit ist.' })),
+      W.sections.length ? parkCard : null,
       W.sections.map(section));
     if (!keep && location.hash.includes('~')) { const t = document.getElementById('wk-' + location.hash.split('~')[1]); if (t) t.scrollIntoView(); }
   }

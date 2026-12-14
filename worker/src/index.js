@@ -8,7 +8,7 @@
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 // Seit 0.3.0 sichtbar A–G: die Retrospektive (intern E) ist Teil von C; intern F, G, H heissen sichtbar E, F, G
@@ -331,6 +331,18 @@ async function route(req, env, url) {
       await env.DB.prepare("INSERT INTO team27 (participant_id, data, updated, src) VALUES (?, ?, ?, 'self') ON CONFLICT(participant_id) DO UPDATE SET data = excluded.data, updated = excluded.updated, src = 'self'")
         .bind(mine.id, JSON.stringify(d), today()).run();
       await logEvent(env, 'teilnahme', me, 'Team 2027: Eintrag gespeichert');
+      return json({ ok: true });
+    }
+  }
+
+  // ----- Parkplatz (ab 0.6.1 auch in der App): Hinweise, Wünsche und Themen, schon vor dem Debriefing; mit Namen
+  if (p === '/api/park') {
+    const me = await who(req, env);
+    if (M === 'GET') return json({ ok: true, park: (await env.DB.prepare('SELECT id, text, by, at, done FROM parking ORDER BY id').all()).results });
+    if (M === 'POST') {
+      const t = text((await body(req)).text, 300, 'Thema'); if (!t) throw bad('text', 'Thema fehlt');
+      await env.DB.prepare('INSERT INTO parking (text, by, at) VALUES (?, ?, ?)').bind(t, me.name, new Date().toISOString()).run();
+      await logEvent(env, 'teilnahme', me, 'Parkplatz: Thema eingetragen');
       return json({ ok: true });
     }
   }

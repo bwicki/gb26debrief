@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.6.0 · README Dok. 261214-04**
+**App 0.6.1 · README Dok. 261214-04**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -220,4 +220,5 @@ ist der Pre-Read-Abschnitt `s17`. Die Startseite weist auf Team 2027 und, nach d
 Text, Abschnitt des Pre-Reads (`wiki`, zeigt immer die aktuelle Fassung), Abstimmung (`poll`) und Parkplatz. Oben stehen
 Uhrzeit und Restzeit bis zum Soll-Ende der Folie, rechts immer QR-Code und Parkplatz. Bedienung mit den Pfeiltasten.
 Parkplatz (Tabelle `parking`): Themen trägt die Moderation am Beamer ein oder jede Person vom Handy (mit Namen); Antippen
-am Beamer markiert ein Thema als erledigt. Wer trotz Abmeldung abstimmt (online), steht in der Einstellung `live_include`.
+am Beamer markiert ein Thema als erledigt. Seit 0.6.1 steht der Parkplatz auch oben im Pre-Read (`#preread`), dort tragen alle
+Eingeladenen schon vor dem Debriefing ein. Wer trotz Abmeldung abstimmt (online), steht in der Einstellung `live_include`.

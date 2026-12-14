@@ -44,6 +44,8 @@
       park: (code, pid, text) => call('POST', '/api/live/park?code=' + encodeURIComponent(code), { pid, text }),
       vote: (code, pid, poll, data) => call('POST', '/api/live/vote?code=' + encodeURIComponent(code), { pid, poll, data })
     },
+    park: () => call('GET', '/api/park').then(j => j.park),
+    addPark: text => call('POST', '/api/park', { text }),
     team27: () => call('GET', '/api/team27'),
     saveTeam27: o => call('PUT', '/api/team27', o),
     wiki: {
