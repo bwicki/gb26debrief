@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.5.0 · README Dok. 261214-03**
+**App 0.5.1 · README Dok. 261214-03**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -210,5 +210,6 @@ ist der Pre-Read-Abschnitt `s17`. Die Startseite weist auf Team 2027 und, nach d
   QR-Code, Zahl der Abstimmenden; Abruf alle 2 Sekunden). Es ist immer nur eine Frage offen.
 - **Daten:** `polls` und `votes` (je Person und Frage eine Zeile, damit niemand doppelt zählt). Die API gibt nur Summen und
   die Zahl der Abstimmenden heraus, auch an den Admin. Wer den Code hat, kann einen Namen aus der Teamliste wählen – der Code
-  ist der einzige Schutz; «neuer Code» macht den alten ungültig.
+  ist der einzige Schutz; «neuer Code» macht den alten ungültig. Zur Auswahl stehen alle mit gültigem Link, die sich in
+  Teil A nicht abgemeldet haben (ab 0.5.1).
 - QR-Code: `vendor/qrcode` (qrcode-generator 1.4.4, MIT).

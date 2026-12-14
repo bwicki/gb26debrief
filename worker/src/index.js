@@ -8,7 +8,7 @@
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 // Seit 0.3.0 sichtbar A–G: die Retrospektive (intern E) ist Teil von C; intern F, G, H heissen sichtbar E, F, G
@@ -133,6 +133,11 @@ async function teamList(env) {
   for (const x of all) if (!canon[x.name] || canon[x.name].is_admin === 1) canon[x.name] = x;
   return Object.values(canon);
 }
+// Für die Abstimmung zählt, wer sich in Teil A nicht abgemeldet hat (Teilnahme «nein»)
+async function liveTeam(env) {
+  const out = new Set((await env.DB.prepare("SELECT participant_id FROM named WHERE part = 'A' AND json_extract(data, '$.teilnahme') = 'nein'").all()).results.map(x => x.participant_id));
+  return (await teamList(env)).filter(x => !out.has(x.id));
+}
 const pollOut = r => ({ id: r.id, title: r.title, opts: JSON.parse(r.opts), points: r.points, state: r.state });
 async function pollSums(env, poll) {
   const sums = {}; let voters = 0;
@@ -168,12 +173,12 @@ async function route(req, env, url) {
       const pid = url.searchParams.get('pid') || '';
       let mine = null;
       if (open && pid) { const v = await env.DB.prepare('SELECT data FROM votes WHERE poll_id = ? AND participant_id = ?').bind(open.id, pid).first(); mine = v ? JSON.parse(v.data) : null; }
-      return json({ ok: true, people: url.searchParams.get('people') ? (await teamList(env)).map(x => ({ id: x.id, name: x.name })) : undefined, poll: open ? pollOut(open) : null, mine });
+      return json({ ok: true, people: url.searchParams.get('people') ? (await liveTeam(env)).map(x => ({ id: x.id, name: x.name })) : undefined, poll: open ? pollOut(open) : null, mine });
     }
     if (p === '/api/live/vote' && M === 'POST') {
       const b = await body(req);
       if (!open || b.poll !== open.id) throw new HttpError(409, 'closed', 'Diese Frage ist nicht mehr offen.');
-      const person = (await teamList(env)).find(x => x.id === b.pid);
+      const person = (await liveTeam(env)).find(x => x.id === b.pid);
       if (!person) throw bad('pid', 'Bitte zuerst den Namen wählen');
       const ids = JSON.parse(open.opts).map(o => o.id), d = {}; let sum = 0;
       for (const k of Object.keys(b.data || {})) { const n = Math.floor(Number(b.data[k])); if (!ids.includes(k) || !(n > 0)) continue; d[k] = n; sum += n; }
@@ -475,7 +480,7 @@ async function route(req, env, url) {
       if (sub.length === 1 && M === 'GET') {
         const polls = (await env.DB.prepare('SELECT * FROM polls ORDER BY sort, id').all()).results;
         const out = []; for (const r of polls) out.push(Object.assign(pollOut(r), await pollSums(env, r)));
-        return json({ ok: true, code, team: (await teamList(env)).length, polls: out });
+        return json({ ok: true, code, team: (await liveTeam(env)).length, polls: out });
       }
       if (sub[1] === 'code' && M === 'POST') { await setCode(); await logEvent(env, 'system', A, 'Live-Abstimmung: neuer Code'); return json({ ok: true, code }); }
       if (sub[1] === 'polls' && sub.length === 2 && M === 'POST') {
