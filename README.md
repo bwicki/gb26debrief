@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.6.1 · README Dok. 261214-04**
+**App 0.6.2 · README Dok. 261214-05**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -222,3 +222,6 @@ Uhrzeit und Restzeit bis zum Soll-Ende der Folie, rechts immer QR-Code und Parkp
 Parkplatz (Tabelle `parking`): Themen trägt die Moderation am Beamer ein oder jede Person vom Handy (mit Namen); Antippen
 am Beamer markiert ein Thema als erledigt. Seit 0.6.1 steht der Parkplatz auch oben im Pre-Read (`#preread`), dort tragen alle
 Eingeladenen schon vor dem Debriefing ein. Wer trotz Abmeldung abstimmt (online), steht in der Einstellung `live_include`.
+
+Seit 0.6.2 heisst die Seite `#team27` in der Oberfläche «Team GB27», und die Zeitstrahl-Folie zeigt die Trajektorie auf der Karte
+mit den nummerierten Bezugspunkten.

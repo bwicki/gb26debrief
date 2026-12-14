@@ -230,7 +230,7 @@
 
   // ---------- Rahmen ----------
   function shell(active, ...content) {
-    const nav = [['start', 'Start'], ['teil-A', 'Persönliche Vorbereitung'], ['preread', 'Pre-Read'], ['team27', 'Team 2027'], ['gemeinsam', 'Links und Infos zum Debriefing']];
+    const nav = [['start', 'Start'], ['teil-A', 'Persönliche Vorbereitung'], ['preread', 'Pre-Read'], ['team27', 'Team GB27'], ['gemeinsam', 'Links und Infos zum Debriefing']];
     if (S.me.admin) nav.push(['admin', 'Admin'], ['abstimmung', 'Abstimmung'], ['protokoll', 'Protokoll']);
     if (S.me.editor) nav.push(['texte', 'Texte']);
     if (!content.flat(Infinity).includes(msgs)) content.unshift(msgs);
@@ -261,13 +261,13 @@
       titleRow({ title: fill(T.start_titel), cls: 'start short' }),
       el('div', { class: 'card stack pol-next' },
         el('h2', { text: 'Debriefing Gordon Bennett 2026' }),
-        el('p', { text: fill(T.termin) }),
+        el('p', {}, mdInline(fill(T.termin))),
         el('p', { text: fill(T.start_ziel) }),
         el('p', {}, el('b', { text: fill(T.start_frist) }))),
       T.start_hinweis && S.open ? el('div', { class: 'hinweis' }, fill(T.start_hinweis)) : null,
       el('div', { class: 'hinweis' },
         S.wikiOpen ? [el('b', { text: 'Das Pre-Read ist da. ' }), 'Bitte vor dem 18.12. lesen – und direkt ergänzen, korrigieren oder kommentieren: ', el('a', { href: '#preread', text: 'Pre-Read und Traktandenliste' }), '. '] : null,
-        'Bist Du 2027 dabei? Bitte unter ', el('a', { href: '#team27', text: 'Team 2027' }), ' eintragen – die Übersicht sehen alle im Team.'),
+        'Bist Du 2027 dabei? Bitte unter ', el('a', { href: '#team27', text: 'Team GB27' }), ' eintragen – die Übersicht sehen alle im Team.'),
       el('div', { class: 'card stack' },
         el('h2', { text: 'Persönliche Vorbereitung' }), stepsNav(null),
         el('div', { class: 'row' },
@@ -806,14 +806,14 @@
     if (!keep && location.hash.includes('~')) { const t = document.getElementById('wk-' + location.hash.split('~')[1]); if (t) t.scrollIntoView(); }
   }
 
-  // ---------- Team 2027 (offene Übersicht) ----------
+  // ---------- Team GB27 (offene Übersicht; intern team27) ----------
   const T27 = {
     dabei: [['ja', 'ja', 'g'], ['einschr', 'ja, mit Einschränkungen', 'y'], ['offen', 'noch offen', ''], ['nein', 'nein', 'r']],
     woche: [['ganz', 'ganze Zeit', 'g'], ['teil', 'teilweise', 'y'], ['offen', 'noch offen', ''], ['nein', 'nicht verfügbar', 'r']],
     training: [['ja', 'ja', 'g'], ['teil', 'teilweise', 'y'], ['offen', 'noch offen', ''], ['nein', 'nein', 'r']]
   };
   async function viewTeam() {
-    shell('team27', el('h1', { text: 'Team 2027' }), el('div', { class: 'card', text: 'Wird geladen …' }));
+    shell('team27', el('h1', { text: 'Team GB27' }), el('div', { class: 'card', text: 'Wird geladen …' }));
     let T, W = null;
     try { [T, W] = await Promise.all([API.team27(), API.wiki.get().catch(() => null)]); } catch (e) { err(e); return; }
     const mine = T.people.find(x => x.id === T.me), d = Object.assign({ dabei: '', woche: '', training: '', funktion: mine ? mine.funktion : '' }, mine && mine.entry || {});
@@ -823,7 +823,7 @@
     const cnt = list => { const c = k => list.filter(x => (x.entry ? x.entry.dabei : '') === k).length; return `${c('ja')} ja · ${c('einschr')} mit Einschränkungen · ${c('offen')} offen · ${c('nein')} nein · ${c('')} noch nicht eingetragen`; };
     const such = W && W.sections.find(x => x.id === 's17');
     shell('team27',
-      titleRow({ title: 'Team 2027', cls: 'start short' }),
+      titleRow({ title: 'Team GB27', cls: 'start short' }),
       el('div', { class: 'card stack pol-next' },
         el('p', { text: 'Wer ist beim GB27 in Münster (09.–18.09.2027) dabei, und wo haben wir Lücken? Diese Übersicht sehen alle im Team. Trag nur ein, was alle sehen dürfen – eine Begründung braucht es nicht. Am Debriefing schauen wir auf die Lücken je Funktion.' }),
         el('p', { class: 'note', text: 'Teil G der persönlichen Vorbereitung bleibt vertraulich. Übernommen wurde daraus einzig ein «ja» zur Bereitschaft; wer das betrifft, kann es hier ändern.' })),
@@ -975,6 +975,26 @@
     const act = fn => async () => { try { await fn(); await tick(); } catch (e) { ctl.prepend(el('span', { class: 'badge r', text: e.message })); } };
     const parkItems = big => (L ? L.park : []).map(x => el('div', { class: 'pk' + (x.done ? ' done' : ''), title: 'Antippen: erledigt / offen', onclick: act(() => API.admin.patchPark(x.id, !x.done)) },
       el('span', { text: x.text }), big ? el('span', { class: 'small muted', text: ' · ' + x.by }) : null));
+    // Zeitstrahl: Trajektorie je Phase eingefärbt, Bezugspunkte nummeriert (gleiche Nummern in der Liste daneben)
+    async function beamMap(box, list) {
+      try { await Promise.all([loadLeaflet(), loadTrack()]); } catch (e) { box.textContent = e.message; return; }
+      if (!document.body.contains(box)) return;
+      const Lf = window.L, tr = MAP.track, map = Lf.map(box, { zoomSnap: 0.25, scrollWheelZoom: false });
+      Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 14, referrerPolicy: 'strict-origin', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+      let seg = [], cur = null;
+      const flush = () => { if (seg.length > 1) Lf.polyline(seg, { color: PH_COL[cur] || '#334155', weight: 5, opacity: .9 }).addTo(map); };
+      tr.pts.forEach((p, i) => { const ph = phaseAt(tr, tr.ts[i]); if (ph !== cur) { if (seg.length) { seg.push(p); flush(); } seg = [p]; cur = ph; } else seg.push(p); });
+      flush();
+      let n = 0; const rows = [];
+      (C.bezugspunkte || []).forEach(b => {
+        const t = bezTime(tr, b.z), nr = t === null ? '' : String(++n);
+        if (t !== null) Lf.marker(posAt(tr, t), { icon: Lf.divIcon({ className: 'bnumicon', html: nr, iconSize: [22, 22] }) }).addTo(map).bindTooltip(b.z + ' – ' + b.t);
+        rows.push(el('div', { class: 'bzrow' }, el('span', { class: 'bznr', style: 'background:' + (nr ? (PH_COL[b.p] || '#334155') : 'transparent') + ';color:' + (nr ? '#fff' : 'inherit'), text: nr || '·' }),
+          el('span', {}, el('span', { class: 'mono', text: b.z + ' ' }), b.t)));
+      });
+      list.replaceChildren(...rows);
+      map.fitBounds(tr.pts, { padding: [18, 18] });
+    }
     function clock() {
       const f = F[idx]; if (!f) return;
       const now = new Date(), left = Math.round((hm(f.e) - now) / 60000);
@@ -1004,8 +1024,9 @@
         bl.forEach(n => { if (n.tagName === 'P' && n.firstChild && n.firstChild.tagName === 'B' && /^Frage/.test(n.firstChild.textContent)) n.className = 'bfrage'; });
         body.push(el('div', { class: 'bbody' }, bl));
       } else if (f.k === 'zeit') {
-        body.push(el('div', { class: 'bzeit' }, vis(C.phasen).slice(0, 6).map(ph => el('div', { class: 'bph' }, el('b', { text: ph.t }),
-          el('ul', {}, (C.bezugspunkte || []).filter(b => b.p === ph.id).map(b => el('li', {}, el('span', { class: 'mono', text: b.z + ' ' }), b.t)))))));
+        const mapBox = el('div', { class: 'bmap' }), listBox = el('div', { class: 'bzlist' });
+        body.push(el('div', { class: 'bzeit' }, mapBox, listBox));
+        beamMap(mapBox, listBox);
       } else if (f.k === 'park') {
         body.push(el('div', { class: 'bbody bparkbig' }, L.park.length ? parkItems(true) : el('p', { text: 'Der Parkplatz ist leer.' })));
       } else {

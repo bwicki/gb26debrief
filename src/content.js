@@ -219,7 +219,7 @@ window.GB26_DEFAULT = {
     { z: '17:00', e: '17:10', k: 'text', t: 'Echtzeit-Produkte im «Gwitterwölchli»', b: 'Martin Aregger' },
     { z: '17:10', e: '17:15', k: 'text', t: 'Publikation zu NETBAT', b: 'Killian Brennan' },
     { z: '17:15', e: '17:22', k: 'wiki', id: 's15', g: 'Zusammenarbeit 2027', kurz: true },
-    { z: '17:22', e: '17:25', k: 'wiki', id: 's17', g: 'Team 2027' },
+    { z: '17:22', e: '17:25', k: 'wiki', id: 's17', g: 'Team GB27' },
     { z: '17:25', e: '17:40', k: 'poll', id: 'massnahmen' },
     { z: '17:40', e: '18:00', k: 'park', t: 'Reserve und Parkplatz' },
     { z: '18:00', e: '18:00', k: 'text', t: 'Danke!', b: 'Ab 18:30 Znacht im Hallers.' }
