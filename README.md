@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.4.2 · README Dok. 261214-02**
+**App 0.5.0 · README Dok. 261214-03**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -200,3 +200,15 @@ Seite `#team27`: offene Übersicht, wer beim GB27 dabei ist. Jede Person trägt 
 Trainingsfahrten, Funktion), ohne Begründung; die Tabelle `team27` ist für alle Eingeladenen sichtbar. Teil G bleibt
 vertraulich; vorbefüllt (`src = 'pre'`) wurde auf Wunsch des Admins einzig ein dort gegebenes «ja». «Wen und was wir suchen»
 ist der Pre-Read-Abschnitt `s17`. Die Startseite weist auf Team 2027 und, nach der Freigabe, auf das Pre-Read hin.
+
+## Live-Abstimmung (ab 0.5.0)
+
+- **Handy:** `#live=<Code>` – der Link steckt im QR-Code der Beamer-Ansicht und braucht keinen persönlichen Link. Einmal den
+  Namen wählen (bleibt im Browser gespeichert), dann erscheint jede geöffnete Frage von selbst. Punkte werden mit + und −
+  verteilt und sofort gespeichert; ändern geht, solange die Frage offen ist.
+- **Admin:** `#abstimmung` (Fragen erfassen, öffnen, schliessen, zurücksetzen, neuer Code) und `#beamer` (Frage, Balken,
+  QR-Code, Zahl der Abstimmenden; Abruf alle 2 Sekunden). Es ist immer nur eine Frage offen.
+- **Daten:** `polls` und `votes` (je Person und Frage eine Zeile, damit niemand doppelt zählt). Die API gibt nur Summen und
+  die Zahl der Abstimmenden heraus, auch an den Admin. Wer den Code hat, kann einen Namen aus der Teamliste wählen – der Code
+  ist der einzige Schutz; «neuer Code» macht den alten ungültig.
+- QR-Code: `vendor/qrcode` (qrcode-generator 1.4.4, MIT).

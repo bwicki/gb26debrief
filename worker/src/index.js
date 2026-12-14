@@ -8,7 +8,7 @@
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.4.2';
+const VERSION = '0.5.0';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 // Seit 0.3.0 sichtbar A–G: die Retrospektive (intern E) ist Teil von C; intern F, G, H heissen sichtbar E, F, G
@@ -125,6 +125,29 @@ async function addDoc(env, b) {
   return id;
 }
 
+// ---------- Live-Abstimmung (ab 0.5.0) ----------
+// Teamliste: je Name ein Eintrag (der Admin hat zwei Zugänge)
+async function teamList(env) {
+  const all = (await env.DB.prepare("SELECT id, name, funktion, team, is_admin FROM participants WHERE link_state = 'aktiv' ORDER BY sort, name").all()).results;
+  const canon = {};
+  for (const x of all) if (!canon[x.name] || canon[x.name].is_admin === 1) canon[x.name] = x;
+  return Object.values(canon);
+}
+const pollOut = r => ({ id: r.id, title: r.title, opts: JSON.parse(r.opts), points: r.points, state: r.state });
+async function pollSums(env, poll) {
+  const sums = {}; let voters = 0;
+  for (const v of (await env.DB.prepare('SELECT data FROM votes WHERE poll_id = ?').bind(poll.id).all()).results) {
+    voters++; const d = JSON.parse(v.data); for (const k of Object.keys(d)) sums[k] = (sums[k] || 0) + d[k];
+  }
+  return { sums, voters };
+}
+function pollInput(b) {
+  const title = text(b.title, 300, 'Frage'); if (!title) throw bad('title', 'Frage fehlt');
+  const opts = (Array.isArray(b.opts) ? b.opts : []).map(o => ({ id: /^[A-Za-z0-9_-]{1,20}$/.test(String(o.id || '')) ? String(o.id) : newId().slice(0, 8), t: text(o.t, 200, 'Antwort') })).filter(o => o.t);
+  if (opts.length < 2 || opts.length > 12) throw bad('opts', 'Es braucht 2 bis 12 Antworten');
+  return { title, opts: JSON.stringify(opts), points: Math.min(5, Math.max(1, Number(b.points) || 3)) };
+}
+
 // ---------- Routen ----------
 async function route(req, env, url) {
   const p = url.pathname.replace(/\/+$/, '');
@@ -133,6 +156,32 @@ async function route(req, env, url) {
   if (seg[0] !== 'api') throw new HttpError(404, 'notfound', 'Nicht gefunden');
 
   if (p === '/api/health' && M === 'GET') return json({ ok: true, version: VERSION });
+
+  // ----- Live-Abstimmung: Zugang über den Code aus dem QR-Code (kein persönlicher Link nötig). Gespeichert wird je Person
+  // und Frage eine Stimmabgabe (damit niemand doppelt zählt); herausgegeben werden nur Summen und die Zahl der Abstimmenden.
+  if (seg[1] === 'live') {
+    const code = url.searchParams.get('code') || '';
+    const cur = await setting(env, 'live_code');
+    if (!cur || code !== cur) throw new HttpError(403, 'code', 'Dieser Abstimmungs-Code ist nicht (mehr) gültig – bitte den QR-Code auf dem Beamer neu scannen.');
+    const open = await env.DB.prepare("SELECT * FROM polls WHERE state = 'offen' ORDER BY sort LIMIT 1").first();
+    if (p === '/api/live' && M === 'GET') {
+      const pid = url.searchParams.get('pid') || '';
+      let mine = null;
+      if (open && pid) { const v = await env.DB.prepare('SELECT data FROM votes WHERE poll_id = ? AND participant_id = ?').bind(open.id, pid).first(); mine = v ? JSON.parse(v.data) : null; }
+      return json({ ok: true, people: url.searchParams.get('people') ? (await teamList(env)).map(x => ({ id: x.id, name: x.name })) : undefined, poll: open ? pollOut(open) : null, mine });
+    }
+    if (p === '/api/live/vote' && M === 'POST') {
+      const b = await body(req);
+      if (!open || b.poll !== open.id) throw new HttpError(409, 'closed', 'Diese Frage ist nicht mehr offen.');
+      const person = (await teamList(env)).find(x => x.id === b.pid);
+      if (!person) throw bad('pid', 'Bitte zuerst den Namen wählen');
+      const ids = JSON.parse(open.opts).map(o => o.id), d = {}; let sum = 0;
+      for (const k of Object.keys(b.data || {})) { const n = Math.floor(Number(b.data[k])); if (!ids.includes(k) || !(n > 0)) continue; d[k] = n; sum += n; }
+      if (sum > open.points) throw bad('points', `Höchstens ${open.points} Punkte`);
+      await env.DB.prepare('INSERT INTO votes (poll_id, participant_id, data) VALUES (?, ?, ?) ON CONFLICT(poll_id, participant_id) DO UPDATE SET data = excluded.data').bind(open.id, person.id, JSON.stringify(d)).run();
+      return json({ ok: true });
+    }
+  }
 
   // ----- Teilnehmende -----
   if (p === '/api/me' && M === 'GET') {
@@ -255,13 +304,11 @@ async function route(req, env, url) {
   // sehen darf (ohne Begründung). Mit Teil G (vertraulich) ist die Tabelle nicht verbunden.
   if (p === '/api/team27') {
     const me = await who(req, env);
-    const all = (await env.DB.prepare("SELECT id, name, funktion, team, is_admin FROM participants WHERE link_state = 'aktiv' ORDER BY sort, name").all()).results;
-    const canon = {};   // je Name ein Eintrag (der Admin hat zwei Zugänge)
-    for (const x of all) if (!canon[x.name] || canon[x.name].is_admin === 1) canon[x.name] = x;
-    const mine = canon[me.name] || me;
+    const list = await teamList(env);
+    const mine = list.find(x => x.name === me.name) || me;
     if (M === 'GET') {
       const e = {}; for (const r of (await env.DB.prepare('SELECT participant_id, data, updated, src FROM team27').all()).results) e[r.participant_id] = r;
-      return json({ ok: true, me: mine.id, people: Object.values(canon).map(x => ({ id: x.id, name: x.name, funktion: x.funktion, team: x.team,
+      return json({ ok: true, me: mine.id, people: list.map(x => ({ id: x.id, name: x.name, funktion: x.funktion, team: x.team,
         entry: e[x.id] ? Object.assign(JSON.parse(e[x.id].data), { updated: e[x.id].updated, pre: e[x.id].src === 'pre' }) : null })) });
     }
     if (M === 'PUT') {
@@ -419,6 +466,42 @@ async function route(req, env, url) {
         const n = await env.DB.prepare('SELECT name FROM participants WHERE id = ?').bind(id).first();
         await logEvent(env, 'system', A, `Link von ${n ? n.name : id} widerrufen`);
         return json({ ok: true });
+      }
+    }
+    if (sub[0] === 'live') {
+      let code = await setting(env, 'live_code');
+      const setCode = async () => { code = b64u(rand(6)); await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('live_code', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(code).run(); };
+      if (!code) await setCode();
+      if (sub.length === 1 && M === 'GET') {
+        const polls = (await env.DB.prepare('SELECT * FROM polls ORDER BY sort, id').all()).results;
+        const out = []; for (const r of polls) out.push(Object.assign(pollOut(r), await pollSums(env, r)));
+        return json({ ok: true, code, team: (await teamList(env)).length, polls: out });
+      }
+      if (sub[1] === 'code' && M === 'POST') { await setCode(); await logEvent(env, 'system', A, 'Live-Abstimmung: neuer Code'); return json({ ok: true, code }); }
+      if (sub[1] === 'polls' && sub.length === 2 && M === 'POST') {
+        const x = pollInput(await body(req)), id = newId();
+        const mx = await env.DB.prepare('SELECT max(sort) AS s FROM polls').first();
+        await env.DB.prepare("INSERT INTO polls (id, sort, title, opts, points, state) VALUES (?, ?, ?, ?, ?, 'neu')").bind(id, (mx && mx.s != null ? mx.s : 0) + 10, x.title, x.opts, x.points).run();
+        return json({ ok: true, id });
+      }
+      if (sub[1] === 'polls' && sub.length === 3) {
+        const cur = await env.DB.prepare('SELECT * FROM polls WHERE id = ?').bind(sub[2]).first();
+        if (!cur) throw new HttpError(404, 'notfound', 'Frage nicht gefunden');
+        if (M === 'PATCH') {
+          const b = await body(req);
+          if (b.state != null) {
+            if (!['neu', 'offen', 'zu'].includes(b.state)) throw bad('state', 'Zustand ungültig');
+            const st = [];
+            if (b.state === 'offen') st.push(env.DB.prepare("UPDATE polls SET state = 'zu' WHERE state = 'offen' AND id <> ?").bind(cur.id));   // nur eine Frage offen
+            if (b.state === 'neu') st.push(env.DB.prepare('DELETE FROM votes WHERE poll_id = ?').bind(cur.id));                                   // zurücksetzen
+            st.push(env.DB.prepare('UPDATE polls SET state = ? WHERE id = ?').bind(b.state, cur.id));
+            await env.DB.batch(st);
+            await logEvent(env, 'system', A, `Live-Abstimmung «${cur.title}»: ${b.state === 'offen' ? 'geöffnet' : b.state === 'zu' ? 'geschlossen' : 'zurückgesetzt'}`);
+          }
+          if (b.title != null) { const x = pollInput(b); await env.DB.prepare('UPDATE polls SET title = ?, opts = ?, points = ? WHERE id = ?').bind(x.title, x.opts, x.points, cur.id).run(); }
+          return json({ ok: true });
+        }
+        if (M === 'DELETE') { await env.DB.batch([env.DB.prepare('DELETE FROM votes WHERE poll_id = ?').bind(cur.id), env.DB.prepare('DELETE FROM polls WHERE id = ?').bind(cur.id)]); return json({ ok: true }); }
       }
     }
     if (sub[0] === 'confidential' && M === 'GET') {

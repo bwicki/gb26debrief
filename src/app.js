@@ -1,4 +1,4 @@
-/* gb26debrief.wicki.aero – Oberfläche. Seiten: #start, #teil-A … #teil-G (persönliche Vorbereitung; Adresse = sichtbarer Buchstabe), #preread (Pre-Read, gemeinsam bearbeitbar), #gemeinsam (Links und Infos zum Debriefing), #admin, #texte.
+/* gb26debrief.wicki.aero – Oberfläche. Seiten: #start, #teil-A … #teil-G (persönliche Vorbereitung; Adresse = sichtbarer Buchstabe), #preread (Pre-Read, gemeinsam bearbeitbar), #team27, #live=<Code> (Abstimmung per QR-Code), #abstimmung und #beamer (Admin), #gemeinsam (Links und Infos zum Debriefing), #admin, #texte.
    Entwürfe bleiben im Browser (localStorage, je Person), bis sie gespeichert oder anonym abgeschickt sind.
    Texte und Listen: Standard in src/content.js, Änderungen des Admins aus der API (gehen vor). Antworten hängen an
    den Kennungen (id) der Einträge, nicht am Wortlaut. */
@@ -231,7 +231,7 @@
   // ---------- Rahmen ----------
   function shell(active, ...content) {
     const nav = [['start', 'Start'], ['teil-A', 'Persönliche Vorbereitung'], ['preread', 'Pre-Read'], ['team27', 'Team 2027'], ['gemeinsam', 'Links und Infos zum Debriefing']];
-    if (S.me.admin) nav.push(['admin', 'Admin'], ['protokoll', 'Protokoll']);
+    if (S.me.admin) nav.push(['admin', 'Admin'], ['abstimmung', 'Abstimmung'], ['protokoll', 'Protokoll']);
     if (S.me.editor) nav.push(['texte', 'Texte']);
     if (!content.flat(Infinity).includes(msgs)) content.unshift(msgs);
     app.replaceChildren(
@@ -839,6 +839,146 @@
           : el('p', { class: 'note', text: 'Die Liste erscheint hier, sobald das Pre-Read freigegeben ist.' })));
   }
 
+  // ---------- Live-Abstimmung (ab 0.5.0) ----------
+  // Handy: #live=<Code> (aus dem QR-Code, ohne persönlichen Link). Admin: #abstimmung (Fragen), #beamer (Anzeige).
+  let LIVE_T = null;
+  const liveStop = () => { if (LIVE_T) clearInterval(LIVE_T); LIVE_T = null; };
+  const liveUrl = code => CFG.appUrl + '#live=' + code;
+  let QRL = null;
+  function loadQr() {
+    if (window.qrcode) return Promise.resolve();
+    if (!QRL) QRL = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = './vendor/qrcode/qrcode.js?v=1.4.4'; sc.onload = res; sc.onerror = () => { QRL = null; rej(new Error('Der QR-Code konnte nicht geladen werden.')); }; document.head.append(sc); });
+    return QRL;
+  }
+  async function qrImg(url, cell) {
+    await loadQr(); const q = window.qrcode(0, 'M'); q.addData(url); q.make();
+    return el('img', { class: 'qr', alt: 'QR-Code zur Abstimmung', src: q.createDataURL(cell || 8, 2) });
+  }
+  function viewLive(code) {
+    liveStop();
+    const K = 'gb26.live.pid';
+    let pid = LS.get(K, null), people = null, poll = null, d = {}, lastKey = '', saveT = null, dead = false;
+    const box = el('div', { class: 'stack' }), stat = el('span', { class: 'note' });
+    app.replaceChildren(el('main', { class: 'live' },
+      el('div', { class: 'livehead' }, el('img', { src: './img/logo-gbts.png', alt: '' }), el('strong', { text: 'Debriefing GB26 · Abstimmung' })), box));
+    const me = () => (people || []).find(x => x.id === pid);
+    const used = () => Object.values(d).reduce((a, b) => a + b, 0);
+    const send = () => { clearTimeout(saveT); stat.textContent = 'wird gespeichert …'; saveT = setTimeout(async () => {
+      try { await API.live.vote(code, pid, poll.id, d); stat.textContent = '✓ gespeichert – ändern kannst Du, solange die Frage offen ist'; }
+      catch (e) { stat.textContent = e.message; if (e.code === 'closed') tick(); } }, 250); };
+    function render() {
+      if (!people) return box.replaceChildren(el('div', { class: 'card', text: 'Wird geladen …' }));
+      if (!me()) return box.replaceChildren(el('div', { class: 'card stack' }, el('h1', { text: 'Wer bist Du?' }),
+        el('p', { class: 'note', text: 'Bitte einmal Deinen Namen antippen. Auf dem Beamer erscheinen nur die Summen, keine Namen.' }),
+        el('div', { class: 'names' }, people.map(x => el('button', { class: 'sec', onclick: () => { pid = x.id; LS.set(K, pid); lastKey = ''; tick(); } }, x.name)))));
+      const who = el('p', { class: 'note' }, me().name + ' · ', el('button', { class: 'ghost', onclick: () => { pid = null; LS.del(K); render(); } }, 'nicht ich'));
+      if (!poll) return box.replaceChildren(el('div', { class: 'card stack' }, el('h1', { text: 'Hallo ' + me().name.split(' ')[0] }),
+        el('p', { text: 'Im Moment ist keine Frage offen. Die nächste erscheint hier von selbst – lass die Seite einfach offen.' }), who));
+      const rest = el('b', {});
+      const rows = poll.opts.map(o => {
+        const n = el('span', { class: 'cnt' }), row = el('div', { class: 'opt' });
+        const upd = () => { n.textContent = d[o.id] || 0; row.classList.toggle('on', !!d[o.id]); rest.textContent = poll.points - used(); };
+        const chg = k => { const v = (d[o.id] || 0) + k; if (v < 0 || (k > 0 && used() >= poll.points)) return; if (v) d[o.id] = v; else delete d[o.id]; rows.forEach(r => r.upd()); send(); };
+        row.append(el('button', { class: 'sec pm', 'aria-label': 'Punkt wegnehmen', onclick: () => chg(-1) }, '−'), n,
+          el('button', { class: 'pm', 'aria-label': 'Punkt geben', onclick: () => chg(1) }, '+'), el('span', { class: 'ot', text: o.t, onclick: () => chg(1) }));
+        return { row, upd };
+      });
+      box.replaceChildren(el('div', { class: 'card stack' }, el('h1', { text: poll.title }),
+        el('p', {}, 'Verteile ', String(poll.points), ' Punkte (auch mehrere auf dieselbe Antwort). Noch frei: ', rest),
+        rows.map(r => r.row), stat, who));
+      rows.forEach(r => r.upd());
+    }
+    async function tick() {
+      if (dead) return;
+      try {
+        const j = await API.live.get(code, pid, !people);
+        if (j.people) people = j.people;
+        const key = (pid || '') + '|' + (j.poll ? j.poll.id + JSON.stringify(j.poll.opts) + j.poll.points : '');
+        if (key !== lastKey) { lastKey = key; poll = j.poll; d = j.mine || {}; stat.textContent = j.mine ? '✓ gespeichert – ändern kannst Du, solange die Frage offen ist' : ''; render(); }
+      } catch (e) {
+        if (e.status === 403) { dead = true; liveStop(); box.replaceChildren(el('div', { class: 'card stack' }, el('h1', { text: 'Code ungültig' }), el('p', { text: e.message }))); }
+      }
+    }
+    render(); tick(); LIVE_T = setInterval(tick, 2500);
+  }
+  const POLL_ST = { neu: ['neu', ''], offen: ['offen', 'g'], zu: ['geschlossen', 'y'] };
+  let PE = null;   // Frage in Bearbeitung
+  async function viewLiveAdmin() {
+    if (!S.me.admin) return viewStart();
+    shell('abstimmung', el('h1', { text: 'Live-Abstimmung' }), el('div', { class: 'card', text: 'Wird geladen …' }));
+    let L; try { L = await API.admin.live(); } catch (e) { err(e); return; }
+    const re = () => viewLiveAdmin(), act = fn => async () => { try { await fn(); re(); } catch (e) { err(e); } };
+    function editor(x) {
+      const d = { title: x ? x.title : '', opts: x ? x.opts.map(o => o.t).join('\n') : '', points: String(x ? x.points : 3) };
+      return el('div', { class: 'stack wkedit' }, tx(d, 'title', () => {}, 'Frage'), ta(d, 'opts', () => {}, 'Antworten – eine pro Zeile (2 bis 12)'),
+        el('label', { class: 'row small' }, 'Punkte pro Person ', tx(d, 'points', () => {}, '3')),
+        el('div', { class: 'row' }, el('button', { onclick: act(async () => {
+          const opts = d.opts.split('\n').map(t => t.trim()).filter(Boolean).map((t, i) => ({ id: x && x.opts[i] ? x.opts[i].id : 'o' + (i + 1) + Date.now().toString(36).slice(-4), t }));
+          const o = { title: d.title, opts, points: Number(d.points) || 3 };
+          if (x) await API.admin.patchPoll(x.id, o); else await API.admin.addPoll(o); PE = null; }) }, 'Speichern'),
+          el('button', { class: 'sec', onclick: () => { PE = null; re(); } }, 'Abbrechen')),
+        x && x.voters ? el('p', { class: 'note', text: 'Achtung: Zu dieser Frage wurde schon abgestimmt. Antworten nur umformulieren, nicht umstellen – die Punkte hängen an der Zeile.' }) : null);
+    }
+    shell('abstimmung', titleRow({ title: 'Live-Abstimmung', cls: 'start short' }),
+      el('div', { class: 'card stack pol-next' },
+        el('p', { text: 'Am Debriefing: Beamer-Ansicht öffnen, Frage öffnen. Das Team scannt den QR-Code, wählt einmal den Namen und verteilt Punkte; die Balken wachsen live. Es ist immer nur eine Frage offen.' }),
+        el('div', { class: 'row' }, el('a', { class: 'btn', href: '#beamer' }, 'Beamer-Ansicht öffnen'),
+          el('button', { class: 'sec', onclick: () => { navigator.clipboard && navigator.clipboard.writeText(liveUrl(L.code)); msg('Link kopiert.'); } }, 'Link für Handys kopieren'),
+          el('button', { class: 'ghost', onclick: act(() => API.admin.liveCode()) }, 'neuer Code (alter QR-Code wird ungültig)')),
+        el('p', { class: 'note', text: 'Gespeichert wird je Person eine Stimmabgabe pro Frage, damit niemand doppelt zählt. Angezeigt werden nur Summen – auch hier im Admin.' })),
+      L.polls.map(x => el('div', { class: 'card stack' }, PE === x.id ? editor(x) : [
+        el('div', { class: 'wkhead' }, el('h2', { text: x.title }), el('span', { class: 'badge ' + POLL_ST[x.state][1], text: POLL_ST[x.state][0] + ' · ' + x.voters + ' von ' + L.team + ' abgestimmt' })),
+        el('ul', {}, x.opts.map(o => el('li', {}, o.t, ' – ', el('b', { text: String(x.sums[o.id] || 0) })))),
+        el('div', { class: 'row' },
+          x.state === 'offen' ? el('button', { onclick: act(() => API.admin.patchPoll(x.id, { state: 'zu' })) }, 'Schliessen') : el('button', { onclick: act(() => API.admin.patchPoll(x.id, { state: 'offen' })) }, 'Öffnen'),
+          el('button', { class: 'sec', onclick: () => { PE = x.id; re(); } }, 'Bearbeiten'),
+          el('button', { class: 'ghost', onclick: act(() => API.admin.patchPoll(x.id, { state: 'neu' })) }, 'zurücksetzen (Stimmen löschen)'),
+          el('button', { class: 'ghost', onclick: act(() => API.admin.deletePoll(x.id)) }, 'Frage löschen'))])),
+      PE === 'new' ? el('div', { class: 'card stack' }, el('h2', { text: 'Neue Frage' }), editor(null)) : el('div', {}, el('button', { class: 'sec', onclick: () => { PE = 'new'; re(); } }, '+ Neue Frage')));
+  }
+  let BEAM = { sel: null };
+  async function viewBeamer() {
+    if (!S.me.admin) return viewStart();
+    liveStop();
+    const stage = el('div', { class: 'bstage' }), side = el('div', { class: 'bside' }), ctl = el('div', { class: 'bctl' });
+    app.replaceChildren(el('main', { class: 'beamer' }, el('div', { class: 'bmain' }, stage, side), ctl));
+    let key = '', refs = {}, cnt = null, qrCode = null;
+    const act = fn => async () => { try { await fn(); key = ''; tick(); } catch (e) { alertLine(e.message); } };
+    const alertLine = t => { ctl.prepend(el('span', { class: 'badge r', text: t })); };
+    async function tick() {
+      let L; try { L = await API.admin.live(); } catch (e) { return; }
+      const open = L.polls.find(x => x.state === 'offen');
+      if (open) BEAM.sel = open.id;
+      const x = L.polls.find(y => y.id === BEAM.sel) || L.polls[0];
+      if (qrCode !== L.code) { qrCode = L.code; const u = liveUrl(L.code);
+        side.replaceChildren(await qrImg(u, 10), el('div', { class: 'burl', text: u.replace(/^https:\/\//, '') }), cnt = el('div', { class: 'bcnt' })); }
+      const k = x ? x.id + x.state + JSON.stringify(x.opts) : '';
+      if (k !== key) {
+        key = k; refs = {};
+        const order = x && x.state === 'zu' ? x.opts.slice().sort((a, b) => (x.sums[b.id] || 0) - (x.sums[a.id] || 0)) : (x ? x.opts : []);
+        stage.replaceChildren(...(x ? [el('div', { class: 'bstate' }, x.state === 'offen' ? 'Abstimmung offen – QR-Code scannen, ' + x.points + ' Punkte verteilen' : x.state === 'zu' ? 'Ergebnis' : 'Noch nicht geöffnet'),
+          el('h1', { text: x.title }),
+          order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
+            return el('div', { class: 'brow' }, el('div', { class: 'blab', text: o.t }), el('div', { class: 'btrack' }, bar), num); })].flat()
+          : [el('h1', { text: 'Noch keine Frage erfasst' })]));
+        const i = x ? L.polls.indexOf(x) : -1;
+        ctl.replaceChildren(...[
+          el('a', { class: 'btn sec', href: '#abstimmung' }, '‹ Fragen'),
+          el('button', { class: 'sec', disabled: i <= 0, onclick: () => { BEAM.sel = L.polls[i - 1].id; key = ''; tick(); } }, '‹ vorherige'),
+          x ? (x.state === 'offen' ? el('button', { onclick: act(() => API.admin.patchPoll(x.id, { state: 'zu' })) }, 'Schliessen und Ergebnis zeigen')
+            : el('button', { onclick: act(() => API.admin.patchPoll(x.id, { state: 'offen' })) }, x.state === 'zu' ? 'Nochmals öffnen' : 'Frage öffnen')) : null,
+          el('button', { class: 'sec', disabled: i < 0 || i >= L.polls.length - 1, onclick: () => { BEAM.sel = L.polls[i + 1].id; key = ''; tick(); } }, 'nächste ›'),
+          el('span', { class: 'note', text: x ? `Frage ${i + 1} von ${L.polls.length}` : '' })].filter(Boolean));
+      }
+      if (x) {
+        const max = Math.max(1, ...x.opts.map(o => x.sums[o.id] || 0));
+        for (const o of x.opts) { const r = refs[o.id]; if (!r) continue; const v = x.sums[o.id] || 0; r.bar.style.width = (v / max * 100) + '%'; r.num.textContent = v; }
+        if (cnt) cnt.textContent = `${x.voters} von ${L.team} haben abgestimmt`;
+      }
+    }
+    await tick(); LIVE_T = setInterval(tick, 2000);
+  }
+
   // ---------- Admin ----------
   let A = { list: [], link: null };
   async function viewAdmin() {
@@ -1197,17 +1337,22 @@
   }
   function route() {
     if (!S.me) return;
+    liveStop();
     const h = (location.hash || '#start').slice(1);
     if (h.startsWith('teil-')) { const x = h.slice(5).toUpperCase(); return viewPart(FROM_SHOWN[x] || x); }
     if (h === 'gemeinsam') return viewShared();
     if (h.startsWith('preread')) return viewPreread();
     if (h === 'team27') return viewTeam();
+    if (h === 'abstimmung') return viewLiveAdmin();
+    if (h === 'beamer') return viewBeamer();
     if (h === 'admin') return viewAdmin();
     if (h === 'texte') return viewTexte();
     if (h === 'protokoll') return viewProtokoll();
     return viewStart();
   }
   async function boot() {
+    const lv = location.hash.match(/^#live=([A-Za-z0-9_-]{4,40})$/);
+    if (lv) return viewLive(lv[1]);          // Abstimmung über den QR-Code: ohne persönlichen Link
     const m = location.hash.match(/^#t=([A-Za-z0-9_-]{20,100})$/);
     if (m) {
       history.replaceState(null, '', location.pathname + '#start');
@@ -1231,7 +1376,8 @@
     route();
   }
   window.addEventListener('hashchange', () => {
-    if (/^#t=/.test(location.hash)) return boot();       // Link in einem offenen Tab eingefügt
+    if (/^#(t|live)=/.test(location.hash)) return boot();       // Link in einem offenen Tab eingefügt
+    if (!S.me) return boot();                                 // von der Abstimmung zurück in die App
     if (S.me) { route(); window.scrollTo(0, 0); if (document.getElementById('polaroid')) polNext(); }
   });
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });

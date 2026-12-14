@@ -128,3 +128,19 @@ CREATE TABLE IF NOT EXISTS team27 (
   updated TEXT NOT NULL,
   src     TEXT NOT NULL DEFAULT 'self'
 );
+
+-- Live-Abstimmung (ab 0.5.0): Fragen und je Person eine Stimmabgabe pro Frage. Die API gibt nur Summen heraus.
+CREATE TABLE IF NOT EXISTS polls (
+  id     TEXT PRIMARY KEY,
+  sort   REAL NOT NULL DEFAULT 0,
+  title  TEXT NOT NULL,
+  opts   TEXT NOT NULL,
+  points INTEGER NOT NULL DEFAULT 3,
+  state  TEXT NOT NULL DEFAULT 'neu'
+);
+CREATE TABLE IF NOT EXISTS votes (
+  poll_id        TEXT NOT NULL,
+  participant_id TEXT NOT NULL,
+  data           TEXT NOT NULL,
+  PRIMARY KEY (poll_id, participant_id)
+) WITHOUT ROWID;

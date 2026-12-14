@@ -219,3 +219,22 @@ ins{background:var(--ok-bg);color:var(--ok-fg);text-decoration:none} del{backgro
 .t27form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 14px}
 .t27form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .t27form select,.t27form input{width:100%}
+
+/* Live-Abstimmung (ab 0.5.0) */
+main.live{max-width:560px;margin:0 auto;padding:14px}
+.livehead{display:flex;align-items:center;gap:10px;margin-bottom:12px} .livehead img{height:40px}
+main.live h1{font-size:21px;margin:0;line-height:1.25}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px} .names button{justify-content:center;min-height:46px}
+.opt{display:grid;grid-template-columns:44px 28px 44px 1fr;align-items:center;gap:8px;padding:8px;border:1px solid var(--border);border-radius:10px}
+.opt.on{background:var(--sel);border-color:var(--primary)}
+.opt .pm{min-height:44px;justify-content:center;font-size:22px;padding:0} .opt .cnt{text-align:center;font-weight:700;font-size:18px} .opt .ot{cursor:pointer;line-height:1.3}
+main.beamer{max-width:none;padding:3vh 3vw 0;min-height:100vh;display:flex;flex-direction:column;background:#fff}
+.bmain{flex:1;display:grid;grid-template-columns:1fr minmax(200px,22vw);gap:3vw;align-items:start}
+.bstage h1{font-size:clamp(24px,3vw,46px);line-height:1.15;margin:.3em 0 .7em}
+.bstate{font-size:clamp(14px,1.4vw,22px);color:var(--primary);font-weight:600}
+.brow{display:grid;grid-template-columns:minmax(180px,34%) 1fr 3.2em;gap:1.2vw;align-items:center;margin-bottom:1.3vh;font-size:clamp(15px,1.55vw,26px)}
+.btrack{background:var(--hair);border-radius:8px;height:1.9em;overflow:hidden} .bbar{height:100%;width:0;background:var(--primary);border-radius:8px;transition:width .6s ease}
+.bnum{font-weight:700;font-family:var(--mono);text-align:right}
+.bside{text-align:center} .bside img.qr{width:100%;height:auto;image-rendering:pixelated;border:1px solid var(--border);border-radius:10px}
+.burl{font-family:var(--mono);font-size:clamp(10px,.95vw,15px);word-break:break-all;margin-top:6px;color:var(--muted)} .bcnt{font-size:clamp(15px,1.5vw,24px);font-weight:600;margin-top:14px}
+.bctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--border);opacity:.55} .bctl:hover{opacity:1}

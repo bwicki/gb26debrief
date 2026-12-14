@@ -39,6 +39,10 @@
     saveTexts: (content, base, summary) => call('PUT', '/api/texts', { content, base: base || null, summary: summary || '' }),
     images: () => call('GET', '/api/images').then(j => j.images),
     log: text => call('POST', '/api/log', { text }),
+    live: {
+      get: (code, pid, people) => call('GET', '/api/live?code=' + encodeURIComponent(code) + (pid ? '&pid=' + encodeURIComponent(pid) : '') + (people ? '&people=1' : '')),
+      vote: (code, pid, poll, data) => call('POST', '/api/live/vote?code=' + encodeURIComponent(code), { pid, poll, data })
+    },
     team27: () => call('GET', '/api/team27'),
     saveTeam27: o => call('PUT', '/api/team27', o),
     wiki: {
@@ -62,6 +66,11 @@
       confidential: () => call('GET', '/api/admin/confidential').then(j => j.items),
       named: () => call('GET', '/api/admin/named').then(j => j.items),
       anon: () => call('GET', '/api/admin/anon').then(j => j.items),
+      live: () => call('GET', '/api/admin/live'),
+      liveCode: () => call('POST', '/api/admin/live/code'),
+      addPoll: o => call('POST', '/api/admin/live/polls', o),
+      patchPoll: (id, o) => call('PATCH', '/api/admin/live/polls/' + id, o),
+      deletePoll: id => call('DELETE', '/api/admin/live/polls/' + id),
       settings: () => call('GET', '/api/admin/settings'),
       setDeadline: d => call('PUT', '/api/admin/settings', { deadline: d }),
       events: before => call('GET', '/api/admin/events' + (before ? '?before=' + before : '')),
