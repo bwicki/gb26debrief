@@ -120,3 +120,11 @@ CREATE TABLE IF NOT EXISTS wiki_notes (
   at   TEXT NOT NULL,
   text TEXT NOT NULL
 );
+
+-- Team 2027 (ab 0.4.2): offene Übersicht, von den Personen selbst eingetragen (src 'self') oder vorbefüllt (src 'pre')
+CREATE TABLE IF NOT EXISTS team27 (
+  participant_id TEXT PRIMARY KEY,
+  data    TEXT NOT NULL,
+  updated TEXT NOT NULL,
+  src     TEXT NOT NULL DEFAULT 'self'
+);

@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.4.1 · README Dok. 261214-01**
+**App 0.4.2 · README Dok. 261214-02**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -193,3 +193,10 @@ Seite `#preread`: Pre-Read und Traktandenliste als gemeinsames Arbeitspapier.
 - «Drucken / als PDF speichern» nutzt den Druckdialog des Browsers (A4), ohne Kopfzeile, Knöpfe und Kommentarfelder.
 - Auszeichnung im Text: `### Zwischentitel`, `- Aufzählung`, `**fett**`, Tabellenzeilen `| a | b |`.
 - Inhalte aus Teil G (vertraulich) gehören nicht ins Pre-Read.
+
+## Team 2027 (ab 0.4.2)
+
+Seite `#team27`: offene Übersicht, wer beim GB27 dabei ist. Jede Person trägt selbst ein (dabei, Verfügbarkeit 09.–18.09.2027,
+Trainingsfahrten, Funktion), ohne Begründung; die Tabelle `team27` ist für alle Eingeladenen sichtbar. Teil G bleibt
+vertraulich; vorbefüllt (`src = 'pre'`) wurde auf Wunsch des Admins einzig ein dort gegebenes «ja». «Wen und was wir suchen»
+ist der Pre-Read-Abschnitt `s17`. Die Startseite weist auf Team 2027 und, nach der Freigabe, auf das Pre-Read hin.

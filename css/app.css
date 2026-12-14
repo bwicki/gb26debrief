@@ -214,3 +214,8 @@ ins{background:var(--ok-bg);color:var(--ok-fg);text-decoration:none} del{backgro
   .haspol .pol-next,.haspol .titlerow{padding-right:0}
   @page{size:A4;margin:16mm}
 }
+
+/* Team 2027 (ab 0.4.2) */
+.t27form{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px 14px}
+.t27form label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.t27form select,.t27form input{width:100%}

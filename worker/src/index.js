@@ -8,7 +8,7 @@
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.4.1';
+const VERSION = '0.4.2';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 // Seit 0.3.0 sichtbar A–G: die Retrospektive (intern E) ist Teil von C; intern F, G, H heissen sichtbar E, F, G
@@ -146,7 +146,7 @@ async function route(req, env, url) {
     for (const r of rows.results) named[r.part] = { data: JSON.parse(r.data), updated: r.updated };
     const c = await env.DB.prepare('SELECT data, updated FROM confidential WHERE participant_id = ?').bind(me.id).first();
     return json({ ok: true, version: VERSION, me: { id: me.id, name: me.name, funktion: me.funktion, team: me.team, admin: me.is_admin === 1, editor: me.is_admin === 1 || me.is_admin === 2, done: !!me.done },
-      deadline: await setting(env, 'deadline'), open: await isOpen(env), named, confidential: c ? { data: JSON.parse(c.data), updated: c.updated } : null });
+      deadline: await setting(env, 'deadline'), open: await isOpen(env), wiki_open: (await setting(env, 'wiki_open')) === '1', named, confidential: c ? { data: JSON.parse(c.data), updated: c.updated } : null });
   }
   if (seg[1] === 'named' && seg.length === 3) {
     const me = await who(req, env);
@@ -249,6 +249,30 @@ async function route(req, env, url) {
     const r = await env.DB.prepare('SELECT mime, data FROM images WHERE id = ?').bind(seg[2]).first();
     if (!r) throw new HttpError(404, 'notfound', 'Bild nicht gefunden');
     return new Response(b64bytes(r.data), { headers: { 'Content-Type': r.mime, 'Cache-Control': 'private, max-age=604800' } });
+  }
+
+  // ----- Team 2027 (ab 0.4.2): offene Übersicht, für alle Eingeladenen sichtbar. Jede Person trägt selbst ein, was das Team
+  // sehen darf (ohne Begründung). Mit Teil G (vertraulich) ist die Tabelle nicht verbunden.
+  if (p === '/api/team27') {
+    const me = await who(req, env);
+    const all = (await env.DB.prepare("SELECT id, name, funktion, team, is_admin FROM participants WHERE link_state = 'aktiv' ORDER BY sort, name").all()).results;
+    const canon = {};   // je Name ein Eintrag (der Admin hat zwei Zugänge)
+    for (const x of all) if (!canon[x.name] || canon[x.name].is_admin === 1) canon[x.name] = x;
+    const mine = canon[me.name] || me;
+    if (M === 'GET') {
+      const e = {}; for (const r of (await env.DB.prepare('SELECT participant_id, data, updated, src FROM team27').all()).results) e[r.participant_id] = r;
+      return json({ ok: true, me: mine.id, people: Object.values(canon).map(x => ({ id: x.id, name: x.name, funktion: x.funktion, team: x.team,
+        entry: e[x.id] ? Object.assign(JSON.parse(e[x.id].data), { updated: e[x.id].updated, pre: e[x.id].src === 'pre' }) : null })) });
+    }
+    if (M === 'PUT') {
+      const b = await body(req), pick = (v, list) => list.includes(v) ? v : '';
+      const d = { dabei: pick(b.dabei, ['ja', 'einschr', 'nein', 'offen']), woche: pick(b.woche, ['ganz', 'teil', 'nein', 'offen']),
+        training: pick(b.training, ['ja', 'teil', 'nein', 'offen']), funktion: text(b.funktion, 200, 'Funktion') };
+      await env.DB.prepare("INSERT INTO team27 (participant_id, data, updated, src) VALUES (?, ?, ?, 'self') ON CONFLICT(participant_id) DO UPDATE SET data = excluded.data, updated = excluded.updated, src = 'self'")
+        .bind(mine.id, JSON.stringify(d), today()).run();
+      await logEvent(env, 'teilnahme', me, 'Team 2027: Eintrag gespeichert');
+      return json({ ok: true });
+    }
   }
 
   // ----- Pre-Read (ab 0.4.0): Abschnitte, die alle Eingeladenen bearbeiten und kommentieren können. Jede Änderung wird

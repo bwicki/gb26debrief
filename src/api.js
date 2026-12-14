@@ -39,6 +39,8 @@
     saveTexts: (content, base, summary) => call('PUT', '/api/texts', { content, base: base || null, summary: summary || '' }),
     images: () => call('GET', '/api/images').then(j => j.images),
     log: text => call('POST', '/api/log', { text }),
+    team27: () => call('GET', '/api/team27'),
+    saveTeam27: o => call('PUT', '/api/team27', o),
     wiki: {
       get: () => call('GET', '/api/wiki'),
       save: (id, base, title, body) => call('PUT', '/api/wiki/' + id, { base, title, body }),

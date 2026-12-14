@@ -230,7 +230,7 @@
 
   // ---------- Rahmen ----------
   function shell(active, ...content) {
-    const nav = [['start', 'Start'], ['teil-A', 'Persönliche Vorbereitung'], ['preread', 'Pre-Read'], ['gemeinsam', 'Links und Infos zum Debriefing']];
+    const nav = [['start', 'Start'], ['teil-A', 'Persönliche Vorbereitung'], ['preread', 'Pre-Read'], ['team27', 'Team 2027'], ['gemeinsam', 'Links und Infos zum Debriefing']];
     if (S.me.admin) nav.push(['admin', 'Admin'], ['protokoll', 'Protokoll']);
     if (S.me.editor) nav.push(['texte', 'Texte']);
     if (!content.flat(Infinity).includes(msgs)) content.unshift(msgs);
@@ -265,6 +265,9 @@
         el('p', { text: fill(T.start_ziel) }),
         el('p', {}, el('b', { text: fill(T.start_frist) }))),
       T.start_hinweis && S.open ? el('div', { class: 'hinweis' }, fill(T.start_hinweis)) : null,
+      el('div', { class: 'hinweis' },
+        S.wikiOpen ? [el('b', { text: 'Das Pre-Read ist da. ' }), 'Bitte vor dem 18.12. lesen – und direkt ergänzen, korrigieren oder kommentieren: ', el('a', { href: '#preread', text: 'Pre-Read und Traktandenliste' }), '. '] : null,
+        'Bist Du 2027 dabei? Bitte unter ', el('a', { href: '#team27', text: 'Team 2027' }), ' eintragen – die Übersicht sehen alle im Team.'),
       el('div', { class: 'card stack' },
         el('h2', { text: 'Persönliche Vorbereitung' }), stepsNav(null),
         el('div', { class: 'row' },
@@ -792,6 +795,50 @@
     if (!keep && location.hash.includes('~')) { const t = document.getElementById('wk-' + location.hash.split('~')[1]); if (t) t.scrollIntoView(); }
   }
 
+  // ---------- Team 2027 (offene Übersicht) ----------
+  const T27 = {
+    dabei: [['ja', 'ja', 'g'], ['einschr', 'ja, mit Einschränkungen', 'y'], ['offen', 'noch offen', ''], ['nein', 'nein', 'r']],
+    woche: [['ganz', 'ganze Zeit', 'g'], ['teil', 'teilweise', 'y'], ['offen', 'noch offen', ''], ['nein', 'nicht verfügbar', 'r']],
+    training: [['ja', 'ja', 'g'], ['teil', 'teilweise', 'y'], ['offen', 'noch offen', ''], ['nein', 'nein', 'r']]
+  };
+  async function viewTeam() {
+    shell('team27', el('h1', { text: 'Team 2027' }), el('div', { class: 'card', text: 'Wird geladen …' }));
+    let T, W = null;
+    try { [T, W] = await Promise.all([API.team27(), API.wiki.get().catch(() => null)]); } catch (e) { err(e); return; }
+    const mine = T.people.find(x => x.id === T.me), d = Object.assign({ dabei: '', woche: '', training: '', funktion: mine ? mine.funktion : '' }, mine && mine.entry || {});
+    const sel = (k) => el('select', { onchange: e => { d[k] = e.target.value; } }, el('option', { value: '', text: '– bitte wählen –' }), T27[k].map(([v, t]) => { const o = el('option', { value: v, text: t }); if (d[k] === v) o.selected = true; return o; }));
+    const bdg = (k, v) => { const x = T27[k].find(y => y[0] === v); return x ? el('span', { class: 'badge ' + x[2], text: x[1] }) : el('span', { class: 'muted small', text: '–' }); };
+    const teams = [...new Set(T.people.map(x => x.team))];
+    const cnt = list => { const c = k => list.filter(x => (x.entry ? x.entry.dabei : '') === k).length; return `${c('ja')} ja · ${c('einschr')} mit Einschränkungen · ${c('offen')} offen · ${c('nein')} nein · ${c('')} noch nicht eingetragen`; };
+    const such = W && W.sections.find(x => x.id === 's17');
+    shell('team27',
+      titleRow({ title: 'Team 2027', cls: 'start short' }),
+      el('div', { class: 'card stack pol-next' },
+        el('p', { text: 'Wer ist beim GB27 in Münster (09.–18.09.2027) dabei, und wo haben wir Lücken? Diese Übersicht sehen alle im Team. Trag nur ein, was alle sehen dürfen – eine Begründung braucht es nicht. Am Debriefing schauen wir auf die Lücken je Funktion.' }),
+        el('p', { class: 'note', text: 'Teil G der persönlichen Vorbereitung bleibt vertraulich. Übernommen wurde daraus einzig ein «ja» zur Bereitschaft; wer das betrifft, kann es hier ändern.' })),
+      mine ? el('div', { class: 'card stack' }, el('h2', { text: 'Mein Eintrag' }),
+        mine.entry && mine.entry.pre ? el('div', { class: 'hinweis', text: 'Dein «ja» aus der persönlichen Vorbereitung ist vorbefüllt. Bitte ergänzen oder ändern und speichern.' }) : null,
+        el('div', { class: 't27form' },
+          el('label', {}, 'Beim GB27 dabei', sel('dabei')),
+          el('label', {}, 'Verfügbar 09.–18.09.2027', sel('woche')),
+          el('label', {}, 'Trainingsfahrten und Probeläufe', sel('training')),
+          el('label', {}, 'Funktion 2027', tx(d, 'funktion', () => {}, 'z. B. Meteo, Verfolger, Routing'))),
+        el('div', {}, el('button', { onclick: async () => { try { await API.saveTeam27(d); msg('Eintrag gespeichert – für alle sichtbar.'); viewTeam(); } catch (e) { err(e); } } }, 'Speichern'))) : null,
+      el('div', { class: 'card stack' }, el('h2', { text: 'Übersicht' }),
+        el('p', { class: 'note', text: 'Gesamt: ' + cnt(T.people) }),
+        teams.map(t => { const L = T.people.filter(x => x.team === t); return [
+          el('h3', { text: t }), el('p', { class: 'note', text: cnt(L) }),
+          el('div', { class: 'tblwrap' }, el('table', { class: 'grid wk' },
+            el('thead', {}, el('tr', {}, ['Name', 'Funktion 2027', 'Dabei', '09.–18.09.', 'Training', 'Stand'].map(h => el('th', { text: h })))),
+            el('tbody', {}, L.map(x => { const e = x.entry; return el('tr', {}, el('td', { text: x.name }), el('td', { text: (e && e.funktion) || x.funktion }),
+              el('td', {}, e ? bdg('dabei', e.dabei) : el('span', { class: 'muted small', text: 'noch nicht eingetragen' })),
+              el('td', {}, e ? bdg('woche', e.woche) : ''), el('td', {}, e ? bdg('training', e.training) : ''),
+              el('td', { class: 'small muted', text: e ? dmy(e.updated) + (e.pre ? ' · vorbefüllt' : '') : '' })); }))))]; })),
+      el('div', { class: 'card stack' }, el('h2', { text: 'Wen und was wir suchen' }),
+        such ? [el('div', { class: 'wkbody' }, mdBlocks(such.body)), el('p', { class: 'note' }, 'Ergänzen und kommentieren im ', el('a', { href: '#preread~s17', text: 'Pre-Read, Abschnitt «' + such.title + '»' }), '.')]
+          : el('p', { class: 'note', text: 'Die Liste erscheint hier, sobald das Pre-Read freigegeben ist.' })));
+  }
+
   // ---------- Admin ----------
   let A = { list: [], link: null };
   async function viewAdmin() {
@@ -1154,6 +1201,7 @@
     if (h.startsWith('teil-')) { const x = h.slice(5).toUpperCase(); return viewPart(FROM_SHOWN[x] || x); }
     if (h === 'gemeinsam') return viewShared();
     if (h.startsWith('preread')) return viewPreread();
+    if (h === 'team27') return viewTeam();
     if (h === 'admin') return viewAdmin();
     if (h === 'texte') return viewTexte();
     if (h === 'protokoll') return viewProtokoll();
@@ -1173,7 +1221,7 @@
     try {
       const [j, tx, im] = await Promise.all([API.me(), API.texts().catch(() => null), API.images().catch(() => [])]);
       POL.list = im || []; polStart(); polPreload();
-      S = { me: j.me, deadline: j.deadline, open: j.open, named: j.named || {}, confidential: j.confidential };
+      S = { me: j.me, deadline: j.deadline, open: j.open, wikiOpen: !!j.wiki_open, named: j.named || {}, confidential: j.confidential };
       S.me.editor = !!(S.me.editor || S.me.admin);
       C = merge(DEF, tx && tx.content); TM = (tx && tx.meta) || null; E = null;
     } catch (e) {
