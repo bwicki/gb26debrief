@@ -957,7 +957,7 @@
   async function viewBeamer() {
     if (!S.me.admin) return viewStart();
     liveStop();
-    const F = C.folien || [];
+    const F = (C.folien || []).filter(x => !x.aus);
     let idx = Math.min(F.length - 1, Math.max(0, LS.get('gb26.beam.i', 0)));
     const top = el('div', { class: 'btop' }), stage = el('div', { class: 'bstage' }), ctl = el('div', { class: 'bctl' });
     const qrBox = el('div', {}), cnt = el('div', { class: 'bcnt' }), parkList = el('div', { class: 'bpark' }), pd = { text: '' };
@@ -1273,9 +1273,14 @@
 
   // ---------- Texte (Admin) ----------
   let E = null, dirty = false;
+  const FREF = { loaded: false, wiki: [], polls: [] };
   function viewTexte() {
     if (!S.me.editor) return viewStart();
     if (!E) E = clone(C);
+    if (!E.folien) E.folien = clone(C.folien || []);
+    if (!FREF.loaded) { FREF.loaded = true;   // Abschnitte und Fragen für die Auswahl bei den Folien
+      Promise.all([API.wiki.get().then(w => { FREF.wiki = w.sections; }).catch(() => {}), S.me.admin ? API.admin.live().then(l => { FREF.polls = l.polls; }).catch(() => {}) : null])
+        .then(() => { if (location.hash === '#texte' && !document.activeElement.matches('input, textarea')) viewTexte(); }); }
     const ch = () => { dirty = true; const s = document.getElementById('texte-st'); if (s) s.textContent = 'Ungespeicherte Änderungen'; };
     const rr = () => { const y = window.scrollY; const open = [...document.querySelectorAll('details[data-sec]')].filter(x => x.open).map(x => x.dataset.sec); viewTexte(); document.querySelectorAll('details[data-sec]').forEach(x => { if (open.includes(x.dataset.sec)) x.open = true; }); window.scrollTo(0, y); };
     const fT = (obj, k, lbl, area, hint) => el('div', { class: 'q' }, el('div', { class: 'qt', text: lbl }), hint ? el('div', { class: 'qd', text: hint }) : null,
@@ -1384,11 +1389,22 @@
         fT(E.h, 'rolle_frage', 'Frage Wunschrolle'),
         fT(E.h, 'verf_frage', 'Frage Verfügbarkeit'), items(E.h.verf, [{ k: 't', l: 'Antwort' }], { add: () => ({ id: nid('v_'), t: '' }) }), fT(E.h, 'verf_ph', 'Feld Ergänzung'),
         fT(E.h, 'trainings_frage', 'Frage Trainings'), fT(E.h, 'voraus_frage', 'Frage Voraussetzungen'), fT(E.h, 'anliegen_frage', 'Frage Anliegen')),
+      sec('Präsentation am Debriefing: Folien', reset('folien'),
+        el('p', { class: 'note', text: 'Reihenfolge, Zeiten und Texte der Folien. «Beginn» und «Ende» steuern die Zeitanzeige oben in der Präsentation. Folien vom Typ «Pre-Read» zeigen den gewählten Abschnitt in seiner aktuellen Fassung (Text dort bearbeiten), Folien vom Typ «Abstimmung» die gewählte Frage (unter «Abstimmung» bearbeiten). Ist bei diesen der Titel leer, gilt der Titel des Abschnitts oder der Frage. Im Text: - Aufzählung, **fett**.' }),
+        items(E.folien, [{ k: 'z', l: 'Beginn (z. B. 15:40)', w: '160px' }, { k: 'e', l: 'Ende (z. B. 15:55)', w: '160px' }, { k: 'g', l: 'Überzeile (z. B. Schlüsselmoment a)' }, { k: 't', l: 'Titel' }, { k: 'b', l: 'Text der Folie (nur bei «Text» und «Eröffnung»)', area: true }],
+          { showId: false, add: () => ({ z: '', e: '', k: 'text', t: 'Neue Folie', b: '' }), sub: it => {
+            const cur = (it.k === 'wiki' || it.k === 'poll') ? it.k + ':' + it.id : it.k;
+            const opts = [['text', 'Text'], ['ablauf', 'Eröffnung: Text und Ablauftabelle'], ['zeit', 'Zeitstrahl mit Karte'], ['park', 'Parkplatz'],
+              ...FREF.wiki.map(x => ['wiki:' + x.id, 'Pre-Read: ' + x.title]), ...FREF.polls.map(x => ['poll:' + x.id, 'Abstimmung: ' + x.title])];
+            if (!opts.some(o => o[0] === cur)) opts.push([cur, cur + ' (nicht gefunden)']);
+            return el('label', { class: 'small' }, 'Inhalt ', el('select', { onchange: e => { const [k, id] = e.target.value.split(':'); it.k = k; if (id) it.id = id; else delete it.id; ch(); } },
+              opts.map(o => el('option', { value: o[0], selected: o[0] === cur ? true : null }, o[1]))));
+          } })),
       sec('Links und Infos zum Debriefing: Ablauf 18.12.', reset('ablauf'), items(E.ablauf, [{ k: 'z', l: 'Zeit', w: '120px' }, { k: 't', l: 'Programmpunkt' }], { remove: true, showId: false, add: () => ({ z: '', t: '' }) })));
   }
 
   const SECTION = { teile: 'Teile A–G', a: 'Teil A', funktionen: 'Funktionen', felder: 'Teil B: Themenfelder', phasen: 'Teil C: Phasen', bezugspunkte: 'Teil C: Bezugspunkte',
-    fragen: 'Teil D: Fragenblöcke', kategorien: 'Teil C: Kategorien', bereiche: 'Teil C: Bereiche', rb: 'Teil E: Einstiegsfragen', runbooks: 'Teil E: Runbooks', g: 'Teil F', h: 'Teil G', ablauf: 'Ablauf 18.12.' };
+    fragen: 'Teil D: Fragenblöcke', kategorien: 'Teil C: Kategorien', bereiche: 'Teil C: Bereiche', rb: 'Teil E: Einstiegsfragen', runbooks: 'Teil E: Runbooks', g: 'Teil F', h: 'Teil G', ablauf: 'Ablauf 18.12.', folien: 'Präsentation' };
   function changeSummary(before, after) {
     const d = diff(before, after), out = new Set();
     for (const k of Object.keys(d)) {

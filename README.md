@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.6.2 · README Dok. 261214-05**
+**App 0.6.3 · README Dok. 261214-06**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -225,3 +225,6 @@ Eingeladenen schon vor dem Debriefing ein. Wer trotz Abmeldung abstimmt (online)
 
 Seit 0.6.2 heisst die Seite `#team27` in der Oberfläche «Team GB27», und die Zeitstrahl-Folie zeigt die Trajektorie auf der Karte
 mit den nummerierten Bezugspunkten.
+
+Seit 0.6.3 lassen sich die Folien unter «Texte» → «Präsentation am Debriefing: Folien» bearbeiten (Zeiten, Überzeile, Titel, Text,
+Inhalt, Reihenfolge, ausblenden, neue Folien). Gespeichert wird wie bei den übrigen Texten in `settings.content` (Schlüssel `folien`).
