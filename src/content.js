@@ -201,6 +201,30 @@ window.GB26_DEFAULT = {
     anliegen_frage: 'Anliegen zu Zusammenarbeit und Belastung, die du nur vertraulich ansprechen möchtest'
   },
 
+  /* Folien der Präsentation am Debriefing (#beamer). k: ablauf | zeit | text | wiki (Abschnitt des Pre-Reads, id) | poll (Frage, id) | park.
+     z/e = Soll-Beginn und Soll-Ende (Uhrzeit) für die Zeitanzeige. */
+  folien: [
+    { z: '15:00', e: '15:05', k: 'ablauf', t: 'Debriefing GB26', b: 'Ziel: aus der Siegerfahrt lernen und die Massnahmen für GB27 festlegen.\n\n- Wir diskutieren die offenen Punkte; das Pre-Read ist gelesen.\n- Was heute keinen Platz hat, kommt auf den Parkplatz (rechts) – auch vom Handy aus.\n- Abstimmungen: QR-Code scannen, Namen wählen, Punkte verteilen.' },
+    { z: '15:05', e: '15:20', k: 'zeit', t: 'Zeitstrahl der Fahrt' },
+    { z: '15:20', e: '15:40', k: 'text', t: 'NETBAT-Auswertung GB26', b: 'Killian Brennan\n\n- Wie gut stimmten Trajektorien und gefahrener Track überein?\n- Was hat NETBAT zur Strategie beigetragen, wo lagen die Grenzen?' },
+    { z: '15:40', e: '15:55', k: 'wiki', id: 's07', g: 'Schlüsselmoment a' },
+    { z: '15:55', e: '16:15', k: 'wiki', id: 's08', g: 'Schlüsselmoment b' },
+    { z: '16:15', e: '16:25', k: 'wiki', id: 's09', g: 'Schlüsselmoment c' },
+    { z: '16:25', e: '16:40', k: 'text', t: 'Pause', b: 'Weiter um 16:40.' },
+    { z: '16:40', e: '16:44', k: 'wiki', id: 's10', g: 'Lücken' },
+    { z: '16:44', e: '16:48', k: 'wiki', id: 's11', g: 'Lücken' },
+    { z: '16:48', e: '16:52', k: 'wiki', id: 's12', g: 'Lücken' },
+    { z: '16:52', e: '16:56', k: 'wiki', id: 's13', g: 'Lücken' },
+    { z: '16:56', e: '17:00', k: 'poll', id: 'themen' },
+    { z: '17:00', e: '17:10', k: 'text', t: 'Echtzeit-Produkte im «Gwitterwölchli»', b: 'Martin Aregger' },
+    { z: '17:10', e: '17:15', k: 'text', t: 'Publikation zu NETBAT', b: 'Killian Brennan' },
+    { z: '17:15', e: '17:22', k: 'wiki', id: 's15', g: 'Zusammenarbeit 2027', kurz: true },
+    { z: '17:22', e: '17:25', k: 'wiki', id: 's17', g: 'Team 2027' },
+    { z: '17:25', e: '17:40', k: 'poll', id: 'massnahmen' },
+    { z: '17:40', e: '18:00', k: 'park', t: 'Reserve und Parkplatz' },
+    { z: '18:00', e: '18:00', k: 'text', t: 'Danke!', b: 'Ab 18:30 Znacht im Hallers.' }
+  ],
+
   ablauf: [
     { z: '15:00', t: 'Eröffnung' }, { z: '15:10', t: 'Zeitstrahl der Fahrt' }, { z: '15:30', t: 'Beibehalten' },
     { z: '15:55', t: 'Schlüsselmomente a–c' }, { z: '16:25', t: 'Pause' }, { z: '16:40', t: 'Schlüsselmomente d–e' },

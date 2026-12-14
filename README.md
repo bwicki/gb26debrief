@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.5.1 · README Dok. 261214-03**
+**App 0.6.0 · README Dok. 261214-04**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -213,3 +213,11 @@ ist der Pre-Read-Abschnitt `s17`. Die Startseite weist auf Team 2027 und, nach d
   ist der einzige Schutz; «neuer Code» macht den alten ungültig. Zur Auswahl stehen alle mit gültigem Link, die sich in
   Teil A nicht abgemeldet haben (ab 0.5.1).
 - QR-Code: `vendor/qrcode` (qrcode-generator 1.4.4, MIT).
+
+## Präsentation und Parkplatz (ab 0.6.0)
+
+`#beamer` führt als Präsentation durch das Debriefing. Die Folien stehen in `src/content.js` (`folien`): Ablauf, Zeitstrahl,
+Text, Abschnitt des Pre-Reads (`wiki`, zeigt immer die aktuelle Fassung), Abstimmung (`poll`) und Parkplatz. Oben stehen
+Uhrzeit und Restzeit bis zum Soll-Ende der Folie, rechts immer QR-Code und Parkplatz. Bedienung mit den Pfeiltasten.
+Parkplatz (Tabelle `parking`): Themen trägt die Moderation am Beamer ein oder jede Person vom Handy (mit Namen); Antippen
+am Beamer markiert ein Thema als erledigt. Wer trotz Abmeldung abstimmt (online), steht in der Einstellung `live_include`.

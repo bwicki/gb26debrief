@@ -144,3 +144,12 @@ CREATE TABLE IF NOT EXISTS votes (
   data           TEXT NOT NULL,
   PRIMARY KEY (poll_id, participant_id)
 ) WITHOUT ROWID;
+
+-- Parkplatz (ab 0.6.0): Themen, die am Debriefing keinen Platz haben; von der Moderation oder vom Handy
+CREATE TABLE IF NOT EXISTS parking (
+  id   INTEGER PRIMARY KEY AUTOINCREMENT,
+  text TEXT NOT NULL,
+  by   TEXT NOT NULL DEFAULT '',
+  at   TEXT NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0
+);

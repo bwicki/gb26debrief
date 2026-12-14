@@ -842,7 +842,7 @@
   // ---------- Live-Abstimmung (ab 0.5.0) ----------
   // Handy: #live=<Code> (aus dem QR-Code, ohne persönlichen Link). Admin: #abstimmung (Fragen), #beamer (Anzeige).
   let LIVE_T = null;
-  const liveStop = () => { if (LIVE_T) clearInterval(LIVE_T); LIVE_T = null; };
+  const liveStop = () => { if (LIVE_T) clearInterval(LIVE_T); LIVE_T = null; if (typeof BEAM !== 'undefined' && BEAM.key) { document.removeEventListener('keydown', BEAM.key); BEAM.key = null; } };
   const liveUrl = code => CFG.appUrl + '#live=' + code;
   let QRL = null;
   function loadQr() {
@@ -872,8 +872,13 @@
         el('p', { class: 'note', text: 'Bitte einmal Deinen Namen antippen. Auf dem Beamer erscheinen nur die Summen, keine Namen.' }),
         el('div', { class: 'names' }, people.map(x => el('button', { class: 'sec', onclick: () => { pid = x.id; LS.set(K, pid); lastKey = ''; tick(); } }, x.name)))));
       const who = el('p', { class: 'note' }, me().name + ' · ', el('button', { class: 'ghost', onclick: () => { pid = null; LS.del(K); render(); } }, 'nicht ich'));
+      const pk = { text: '' }, pkIn = ta(pk, 'text', () => {}, 'Thema, das heute keinen Platz hat');
+      const park = el('details', { class: 'card' }, el('summary', { text: 'Thema auf den Parkplatz setzen' }), el('div', { class: 'stack', style: 'margin-top:8px' }, pkIn,
+        el('div', {}, el('button', { class: 'sec', onclick: async () => { try { await API.live.park(code, pid, pk.text); pk.text = ''; pkIn.value = ''; park.open = false; stat2.textContent = '✓ Thema parkiert – es steht auf dem Beamer.'; } catch (e) { stat2.textContent = e.message; } } }, 'Parkieren')),
+        el('p', { class: 'note', text: 'Erscheint mit Deinem Namen auf dem Beamer.' })));
+      const stat2 = el('p', { class: 'note' });
       if (!poll) return box.replaceChildren(el('div', { class: 'card stack' }, el('h1', { text: 'Hallo ' + me().name.split(' ')[0] }),
-        el('p', { text: 'Im Moment ist keine Frage offen. Die nächste erscheint hier von selbst – lass die Seite einfach offen.' }), who));
+        el('p', { text: 'Im Moment ist keine Frage offen. Die nächste erscheint hier von selbst – lass die Seite einfach offen.' }), who), park, stat2);
       const rest = el('b', {});
       const rows = poll.opts.map(o => {
         const n = el('span', { class: 'cnt' }), row = el('div', { class: 'opt' });
@@ -885,7 +890,7 @@
       });
       box.replaceChildren(el('div', { class: 'card stack' }, el('h1', { text: poll.title }),
         el('p', {}, 'Verteile ', String(poll.points), ' Punkte (auch mehrere auf dieselbe Antwort). Noch frei: ', rest),
-        rows.map(r => r.row), stat, who));
+        rows.map(r => r.row), stat, who), park, stat2);
       rows.forEach(r => r.upd());
     }
     async function tick() {
@@ -921,8 +926,8 @@
     }
     shell('abstimmung', titleRow({ title: 'Live-Abstimmung', cls: 'start short' }),
       el('div', { class: 'card stack pol-next' },
-        el('p', { text: 'Am Debriefing: Beamer-Ansicht öffnen, Frage öffnen. Das Team scannt den QR-Code, wählt einmal den Namen und verteilt Punkte; die Balken wachsen live. Es ist immer nur eine Frage offen.' }),
-        el('div', { class: 'row' }, el('a', { class: 'btn', href: '#beamer' }, 'Beamer-Ansicht öffnen'),
+        el('p', { text: 'Am Debriefing: «Präsentation öffnen» führt mit Folien durch den Ablauf (Pfeiltasten); die Abstimmungen sind Folien darin, rechts stehen immer QR-Code und Parkplatz. Das Team scannt den QR-Code, wählt einmal den Namen und verteilt Punkte; die Balken wachsen live. Es ist immer nur eine Frage offen.' }),
+        el('div', { class: 'row' }, el('a', { class: 'btn', href: '#beamer' }, 'Präsentation öffnen'),
           el('button', { class: 'sec', onclick: () => { navigator.clipboard && navigator.clipboard.writeText(liveUrl(L.code)); msg('Link kopiert.'); } }, 'Link für Handys kopieren'),
           el('button', { class: 'ghost', onclick: act(() => API.admin.liveCode()) }, 'neuer Code (alter QR-Code wird ungültig)')),
         el('p', { class: 'note', text: 'Gespeichert wird je Person eine Stimmabgabe pro Frage, damit niemand doppelt zählt. Angezeigt werden nur Summen – auch hier im Admin.' })),
@@ -936,46 +941,91 @@
           el('button', { class: 'ghost', onclick: act(() => API.admin.deletePoll(x.id)) }, 'Frage löschen'))])),
       PE === 'new' ? el('div', { class: 'card stack' }, el('h2', { text: 'Neue Frage' }), editor(null)) : el('div', {}, el('button', { class: 'sec', onclick: () => { PE = 'new'; re(); } }, '+ Neue Frage')));
   }
-  let BEAM = { sel: null };
+  // Präsentation am Debriefing: Folien (C.folien) mit Zeitanzeige, rechts immer QR-Code und Parkplatz; Abstimmungen als Folien.
+  let BEAM = { key: null };
   async function viewBeamer() {
     if (!S.me.admin) return viewStart();
     liveStop();
-    const stage = el('div', { class: 'bstage' }), side = el('div', { class: 'bside' }), ctl = el('div', { class: 'bctl' });
-    app.replaceChildren(el('main', { class: 'beamer' }, el('div', { class: 'bmain' }, stage, side), ctl));
-    let key = '', refs = {}, cnt = null, qrCode = null;
-    const act = fn => async () => { try { await fn(); key = ''; tick(); } catch (e) { alertLine(e.message); } };
-    const alertLine = t => { ctl.prepend(el('span', { class: 'badge r', text: t })); };
-    async function tick() {
-      let L; try { L = await API.admin.live(); } catch (e) { return; }
-      const open = L.polls.find(x => x.state === 'offen');
-      if (open) BEAM.sel = open.id;
-      const x = L.polls.find(y => y.id === BEAM.sel) || L.polls[0];
-      if (qrCode !== L.code) { qrCode = L.code; const u = liveUrl(L.code);
-        side.replaceChildren(await qrImg(u, 10), el('div', { class: 'burl', text: u.replace(/^https:\/\//, '') }), cnt = el('div', { class: 'bcnt' })); }
-      const k = x ? x.id + x.state + JSON.stringify(x.opts) : '';
-      if (k !== key) {
-        key = k; refs = {};
-        const order = x && x.state === 'zu' ? x.opts.slice().sort((a, b) => (x.sums[b.id] || 0) - (x.sums[a.id] || 0)) : (x ? x.opts : []);
-        stage.replaceChildren(...(x ? [el('div', { class: 'bstate' }, x.state === 'offen' ? 'Abstimmung offen – QR-Code scannen, ' + x.points + ' Punkte verteilen' : x.state === 'zu' ? 'Ergebnis' : 'Noch nicht geöffnet'),
-          el('h1', { text: x.title }),
-          order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
-            return el('div', { class: 'brow' }, el('div', { class: 'blab', text: o.t }), el('div', { class: 'btrack' }, bar), num); })].flat()
-          : [el('h1', { text: 'Noch keine Frage erfasst' })]));
-        const i = x ? L.polls.indexOf(x) : -1;
-        ctl.replaceChildren(...[
-          el('a', { class: 'btn sec', href: '#abstimmung' }, '‹ Fragen'),
-          el('button', { class: 'sec', disabled: i <= 0, onclick: () => { BEAM.sel = L.polls[i - 1].id; key = ''; tick(); } }, '‹ vorherige'),
-          x ? (x.state === 'offen' ? el('button', { onclick: act(() => API.admin.patchPoll(x.id, { state: 'zu' })) }, 'Schliessen und Ergebnis zeigen')
-            : el('button', { onclick: act(() => API.admin.patchPoll(x.id, { state: 'offen' })) }, x.state === 'zu' ? 'Nochmals öffnen' : 'Frage öffnen')) : null,
-          el('button', { class: 'sec', disabled: i < 0 || i >= L.polls.length - 1, onclick: () => { BEAM.sel = L.polls[i + 1].id; key = ''; tick(); } }, 'nächste ›'),
-          el('span', { class: 'note', text: x ? `Frage ${i + 1} von ${L.polls.length}` : '' })].filter(Boolean));
-      }
-      if (x) {
-        const max = Math.max(1, ...x.opts.map(o => x.sums[o.id] || 0));
-        for (const o of x.opts) { const r = refs[o.id]; if (!r) continue; const v = x.sums[o.id] || 0; r.bar.style.width = (v / max * 100) + '%'; r.num.textContent = v; }
-        if (cnt) cnt.textContent = `${x.voters} von ${L.team} haben abgestimmt`;
-      }
+    const F = C.folien || [];
+    let idx = Math.min(F.length - 1, Math.max(0, LS.get('gb26.beam.i', 0)));
+    const top = el('div', { class: 'btop' }), stage = el('div', { class: 'bstage' }), ctl = el('div', { class: 'bctl' });
+    const qrBox = el('div', {}), cnt = el('div', { class: 'bcnt' }), parkList = el('div', { class: 'bpark' }), pd = { text: '' };
+    const parkIn = tx(pd, 'text', () => {}, 'Thema parkieren …');
+    const addPark = async () => { if (!pd.text.trim()) return; try { await API.admin.addPark(pd.text); pd.text = ''; parkIn.value = ''; parkIn.blur(); tick(); } catch (e) { /* nächster Abruf */ } };
+    parkIn.addEventListener('keydown', e => { if (e.key === 'Enter') addPark(); });
+    const side = el('div', { class: 'bside' }, qrBox, cnt, el('h3', { text: 'Parkplatz' }), parkList, el('div', { class: 'row bparkin' }, parkIn, el('button', { class: 'sec small', onclick: addPark }, '+')));
+    app.replaceChildren(el('main', { class: 'beamer' }, top, el('div', { class: 'bmain' }, stage, side), ctl));
+    let L = null, W = null, key = '', refs = {}, qrCode = null, parkKey = '';
+    const go = d => { const n = idx + d; if (n < 0 || n >= F.length) return; idx = n; LS.set('gb26.beam.i', idx); key = ''; draw(); API.wiki.get().then(w => { if (JSON.stringify(w.sections) !== JSON.stringify(W && W.sections)) { W = w; key = ''; draw(); } }).catch(() => {}); };
+    BEAM.key = e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(1); } else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(-1); } };
+    document.addEventListener('keydown', BEAM.key);
+    const hm = t => { const [h, m] = String(t).split(':').map(Number), d = new Date(); d.setHours(h, m, 0, 0); return d; };
+    const act = fn => async () => { try { await fn(); await tick(); } catch (e) { ctl.prepend(el('span', { class: 'badge r', text: e.message })); } };
+    const parkItems = big => (L ? L.park : []).map(x => el('div', { class: 'pk' + (x.done ? ' done' : ''), title: 'Antippen: erledigt / offen', onclick: act(() => API.admin.patchPark(x.id, !x.done)) },
+      el('span', { text: x.text }), big ? el('span', { class: 'small muted', text: ' · ' + x.by }) : null));
+    function clock() {
+      const f = F[idx]; if (!f) return;
+      const now = new Date(), left = Math.round((hm(f.e) - now) / 60000);
+      const t = top.querySelector('.btime'); if (!t) return;
+      t.textContent = now.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) + ' · ' + (f.z === f.e ? '' : left >= 0 ? `bis ${f.e} – noch ${left} min` : `${-left} min über der Zeit (Soll ${f.e})`);
+      t.classList.toggle('over', left < 0 && f.z !== f.e);
     }
+    function draw() {
+      const f = F[idx]; if (!f || !L) return;
+      const sec = f.k === 'wiki' ? ((W && W.sections) || []).find(x => x.id === f.id) : null;
+      const poll = f.k === 'poll' ? L.polls.find(x => x.id === f.id) : null;
+      const k = idx + '|' + (poll ? poll.state + JSON.stringify(poll.opts) : '') + (sec ? sec.rev : '') + (f.k === 'park' ? parkKey : '');
+      if (k === key) return; key = k; refs = {};
+      const title = f.t || (sec && sec.title) || (poll && poll.title) || '';
+      top.replaceChildren(el('span', { class: 'bgrp', text: (f.g ? f.g + ' · ' : '') + f.z + (f.z !== f.e ? '–' + f.e : '') }), el('span', { class: 'btime' }), el('span', { class: 'bnr', text: `${idx + 1} / ${F.length}` }));
+      const body = [];
+      if (f.k === 'poll') {
+        if (!poll) body.push(el('p', { text: 'Diese Frage gibt es nicht (mehr) – unter «Abstimmung» prüfen.' }));
+        else {
+          const order = poll.state === 'zu' ? poll.opts.slice().sort((a, b) => (poll.sums[b.id] || 0) - (poll.sums[a.id] || 0)) : poll.opts;
+          body.push(el('div', { class: 'bstate' }, poll.state === 'offen' ? 'Abstimmung offen – QR-Code scannen, ' + poll.points + ' Punkte verteilen' : poll.state === 'zu' ? 'Ergebnis' : 'Noch nicht geöffnet'),
+            ...order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
+              return el('div', { class: 'brow' }, el('div', { class: 'blab', text: o.t }), el('div', { class: 'btrack' }, bar), num); }));
+        }
+      } else if (f.k === 'wiki') {
+        const bl = sec ? mdBlocks(sec.body) : [el('p', { text: 'Abschnitt nicht gefunden – ist das Pre-Read erreichbar?' })];
+        bl.forEach(n => { if (n.tagName === 'P' && n.firstChild && n.firstChild.tagName === 'B' && /^Frage/.test(n.firstChild.textContent)) n.className = 'bfrage'; });
+        body.push(el('div', { class: 'bbody' }, bl));
+      } else if (f.k === 'zeit') {
+        body.push(el('div', { class: 'bzeit' }, vis(C.phasen).slice(0, 6).map(ph => el('div', { class: 'bph' }, el('b', { text: ph.t }),
+          el('ul', {}, (C.bezugspunkte || []).filter(b => b.p === ph.id).map(b => el('li', {}, el('span', { class: 'mono', text: b.z + ' ' }), b.t)))))));
+      } else if (f.k === 'park') {
+        body.push(el('div', { class: 'bbody bparkbig' }, L.park.length ? parkItems(true) : el('p', { text: 'Der Parkplatz ist leer.' })));
+      } else {
+        body.push(el('div', { class: 'bbody' }, mdBlocks(f.b || '')));
+        if (f.k === 'ablauf') body.push(el('table', { class: 'grid bablauf' }, el('tbody', {}, (C.ablauf || []).map(a => el('tr', {}, el('td', { class: 'mono', text: a.z }), el('td', { text: a.t }))))));
+      }
+      stage.replaceChildren(el('h1', { text: title }), ...body);
+      ctl.replaceChildren(...[
+        el('a', { class: 'btn sec', href: '#abstimmung' }, '‹ App'),
+        el('button', { class: 'sec', disabled: idx <= 0, onclick: () => go(-1) }, '‹ zurück'),
+        poll ? (poll.state === 'offen' ? el('button', { onclick: act(() => API.admin.patchPoll(poll.id, { state: 'zu' })) }, 'Schliessen und Ergebnis zeigen')
+          : el('button', { onclick: act(() => API.admin.patchPoll(poll.id, { state: 'offen' })) }, poll.state === 'zu' ? 'Nochmals öffnen' : 'Abstimmung öffnen')) : null,
+        el('button', { disabled: idx >= F.length - 1, onclick: () => go(1) }, 'weiter ›'),
+        el('span', { class: 'note', text: idx < F.length - 1 ? 'Danach: ' + (F[idx + 1].t || (((W && W.sections) || []).find(x => x.id === F[idx + 1].id) || {}).title || (L.polls.find(x => x.id === F[idx + 1].id) || {}).title || '') + ' · Pfeiltasten ← →' : '' })].filter(Boolean));
+      clock();
+    }
+    async function tick() {
+      try { L = await API.admin.live(); } catch (e) { return; }
+      if (qrCode !== L.code) { qrCode = L.code; const u = liveUrl(L.code); qrBox.replaceChildren(await qrImg(u, 10), el('div', { class: 'burl', text: u.replace(/^https:\/\//, '') })); }
+      const pk = JSON.stringify(L.park);
+      if (pk !== parkKey) { parkKey = pk; parkList.replaceChildren(...(L.park.length ? parkItems(false) : [el('p', { class: 'note', text: 'Noch nichts parkiert. Hier oder vom Handy aus eintragen.' })])); }
+      draw();
+      const f = F[idx], poll = f && f.k === 'poll' ? L.polls.find(x => x.id === f.id) : null;
+      if (poll) {
+        const max = Math.max(1, ...poll.opts.map(o => poll.sums[o.id] || 0));
+        for (const o of poll.opts) { const r = refs[o.id]; if (!r) continue; const v = poll.sums[o.id] || 0; r.bar.style.width = (v / max * 100) + '%'; r.num.textContent = v; }
+      }
+      cnt.textContent = poll ? `${poll.voters} von ${L.team} haben abgestimmt` : '';
+      clock();
+    }
+    try { W = await API.wiki.get(); } catch (e) { W = null; }
     await tick(); LIVE_T = setInterval(tick, 2000);
   }
 
