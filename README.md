@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.3.1 · README Dok. 261201-02**
+**App 0.4.0 · README Dok. 261214-01**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -179,3 +179,17 @@ unter `worker/`; Schema `worker/schema.sql` wird jedes Mal nachgezogen (wiederho
 ## Lizenz
 
 Source-available, Nutzung nur mit Zustimmung — siehe `LICENSE`.
+
+## Pre-Read (ab 0.4.0)
+
+Seite `#preread`: Pre-Read und Traktandenliste als gemeinsames Arbeitspapier.
+
+- Abschnitte liegen in der Tabelle `wiki` (D1), nicht im öffentlichen Repository.
+- Alle Eingeladenen können Abschnitte bearbeiten, einfügen und kommentieren. Jede Fassung steht mit Namen und Zeitpunkt
+  in `wiki_hist`; «Änderungen» zeigt den wortweisen Vergleich mit der vorherigen Fassung. Entfernen kann nur der Admin
+  (der Abschnitt wird ausgeblendet, nicht gelöscht).
+- Gleichzeitiges Bearbeiten: gespeichert wird nur auf der Fassung, die man geöffnet hat; sonst kommt ein Hinweis (409).
+- Bis zur Freigabe durch den Admin (Einstellung `wiki_open`) sehen nur Admin und Redaktion das Pre-Read.
+- «Drucken / als PDF speichern» nutzt den Druckdialog des Browsers (A4), ohne Kopfzeile, Knöpfe und Kommentarfelder.
+- Auszeichnung im Text: `### Zwischentitel`, `- Aufzählung`, `**fett**`, Tabellenzeilen `| a | b |`.
+- Inhalte aus Teil G (vertraulich) gehören nicht ins Pre-Read.

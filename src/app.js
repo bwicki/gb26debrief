@@ -1,4 +1,4 @@
-/* gb26debrief.wicki.aero – Oberfläche. Seiten: #start, #teil-A … #teil-G (persönliche Vorbereitung; Adresse = sichtbarer Buchstabe), #gemeinsam (Links und Infos zum Debriefing), #admin, #texte.
+/* gb26debrief.wicki.aero – Oberfläche. Seiten: #start, #teil-A … #teil-G (persönliche Vorbereitung; Adresse = sichtbarer Buchstabe), #preread (Pre-Read, gemeinsam bearbeitbar), #gemeinsam (Links und Infos zum Debriefing), #admin, #texte.
    Entwürfe bleiben im Browser (localStorage, je Person), bis sie gespeichert oder anonym abgeschickt sind.
    Texte und Listen: Standard in src/content.js, Änderungen des Admins aus der API (gehen vor). Antworten hängen an
    den Kennungen (id) der Einträge, nicht am Wortlaut. */
@@ -230,7 +230,7 @@
 
   // ---------- Rahmen ----------
   function shell(active, ...content) {
-    const nav = [['start', 'Start'], ['teil-A', 'Persönliche Vorbereitung'], ['gemeinsam', 'Links und Infos zum Debriefing']];
+    const nav = [['start', 'Start'], ['teil-A', 'Persönliche Vorbereitung'], ['preread', 'Pre-Read'], ['gemeinsam', 'Links und Infos zum Debriefing']];
     if (S.me.admin) nav.push(['admin', 'Admin'], ['protokoll', 'Protokoll']);
     if (S.me.editor) nav.push(['texte', 'Texte']);
     if (!content.flat(Infinity).includes(msgs)) content.unshift(msgs);
@@ -663,8 +663,133 @@
             el('div', {}, el('button', { class: 'sec', onclick: async () => { try { await API.addDoc(nd); msg('Unterlage «' + nd.title + '» hinzugefügt.'); viewShared(); } catch (e) { err(e); } } }, 'Hinzufügen')),
             el('p', { class: 'note', text: 'Sichtbar für alle Teilnehmenden. Ein Link führt auf eine Seite ausserhalb der App (z. B. Notion, Dropbox); dort gelten deren Zugriffsrechte.' }))) : null),
       el('div', { class: 'card stack' }, el('h2', { text: 'Ablauf 18.12.2026' }),
+        el('p', { class: 'note' }, 'Traktanden im Einzelnen und die Auswertung der Vorbereitung: ', el('a', { href: '#preread', text: 'Pre-Read und Traktandenliste' }), '.'),
         el('table', { class: 'grid' }, el('tbody', {}, (C.ablauf || []).map(a => el('tr', {}, el('td', { class: 'mono', text: a.z }), el('td', { text: a.t })))))),
       el('div', { class: 'card stack' }, el('h2', { text: 'Ergebnisse und Live-Ansicht' }), el('p', { class: 'note', text: fill(C.texte.gemeinsam_ergebnisse) })));
+  }
+
+  // ---------- Pre-Read (gemeinsam bearbeitbar) ----------
+  // Einfache Auszeichnung: ### Zwischentitel, - Aufzählung, | Tabelle |, **fett**. Aufbau über el(), kein innerHTML.
+  function mdInline(t) {
+    return String(t).split(/(\*\*[^*]+\*\*|https:\/\/[^\s)]+)/).map(x =>
+      /^\*\*/.test(x) ? el('b', { text: x.slice(2, -2) }) : /^https:\/\//.test(x) ? el('a', { href: x, target: '_blank', rel: 'noopener', text: x }) : x);
+  }
+  function mdBlocks(src) {
+    const out = [], lines = String(src || '').replace(/\r/g, '').split('\n');
+    let i = 0;
+    const cells = l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+    while (i < lines.length) {
+      const l = lines[i];
+      if (!l.trim()) { i++; continue; }
+      if (/^#{2,4}\s/.test(l)) { out.push(el('h3', {}, mdInline(l.replace(/^#+\s*/, '')))); i++; continue; }
+      if (/^\s*[-•]\s+/.test(l)) {
+        const ul = el('ul', {});
+        while (i < lines.length && /^\s*[-•]\s+/.test(lines[i])) { ul.append(el('li', {}, mdInline(lines[i].replace(/^\s*[-•]\s+/, '')))); i++; }
+        out.push(ul); continue;
+      }
+      if (/^\s*\|/.test(l)) {
+        const rows = [];
+        while (i < lines.length && /^\s*\|/.test(lines[i])) { if (!/^\s*\|[\s:|-]+\|?\s*$/.test(lines[i])) rows.push(cells(lines[i])); i++; }
+        out.push(el('div', { class: 'tblwrap' }, el('table', { class: 'grid wk' },
+          el('thead', {}, el('tr', {}, (rows[0] || []).map(c => el('th', {}, mdInline(c))))),
+          el('tbody', {}, rows.slice(1).map(r => el('tr', {}, r.map(c => el('td', {}, mdInline(c)))))))));
+        continue;
+      }
+      const para = [];
+      while (i < lines.length && lines[i].trim() && !/^#{2,4}\s|^\s*[-•]\s+|^\s*\|/.test(lines[i])) { para.push(lines[i]); i++; }
+      out.push(el('p', {}, mdInline(para.join(' '))));
+    }
+    return out;
+  }
+  // Wortweiser Vergleich zweier Fassungen (längste gemeinsame Folge)
+  function wordDiff(a, b) {
+    const A = String(a).split(/(\s+)/).filter(x => x !== ''), B = String(b).split(/(\s+)/).filter(x => x !== '');
+    const n = A.length, m = B.length, W = m + 1, L = new Uint16Array((n + 1) * W);
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i * W + j] = A[i] === B[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+    const out = []; let i = 0, j = 0;
+    const push = (k, t) => { const last = out[out.length - 1]; if (last && last[0] === k) last[1] += t; else out.push([k, t]); };
+    while (i < n && j < m) { if (A[i] === B[j]) { push('=', A[i]); i++; j++; } else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) push('-', A[i++]); else push('+', B[j++]); }
+    while (i < n) push('-', A[i++]); while (j < m) push('+', B[j++]);
+    return out;
+  }
+  const dtm = iso => new Date(iso).toLocaleString('de-CH', { timeZone: 'Europe/Zurich', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  let WK = { edit: null, add: null };   // Abschnitt in Bearbeitung
+  async function viewPreread(keep) {
+    if (!keep) { if (WK.edit || WK.add) dirty = false; WK = { edit: null, add: null }; shell('preread', el('h1', { text: 'Pre-Read und Traktandenliste' }), el('div', { class: 'card', text: 'Wird geladen …' })); }
+    let W;
+    try { W = await API.wiki.get(); } catch (e) { err(e); return; }
+    const reload = () => viewPreread(true);
+    const notes = sid => W.notes.filter(n => n.sid === sid);
+    const hint = 'Auszeichnung: ### Zwischentitel · - Aufzählung · **fett** · Tabellenzeile: | Spalte | Spalte |';
+    function editor(x, isNew) {
+      const d = { title: x.title || '', body: x.body || '' };
+      const cancel = () => { WK = { edit: null, add: null }; dirty = false; reload(); };
+      return el('div', { class: 'stack wkedit' },
+        tx(d, 'title', () => { dirty = true; }, 'Titel des Abschnitts'),
+        (() => { const t = ta(d, 'body', () => { dirty = true; }, 'Text'); t.style.minHeight = Math.min(520, 120 + d.body.split('\n').length * 20) + 'px'; return t; })(),
+        el('p', { class: 'note', text: hint }),
+        el('div', { class: 'row' },
+          el('button', { onclick: async () => {
+            try {
+              if (isNew) await API.wiki.add(d.title, d.body, x.after); else await API.wiki.save(x.id, x.rev, d.title, d.body);
+              WK = { edit: null, add: null }; dirty = false; msg(isNew ? 'Abschnitt hinzugefügt.' : 'Änderung gespeichert – sie ist für alle sichtbar und mit Deinem Namen vermerkt.'); reload();
+            } catch (e) { err(e); }
+          } }, 'Speichern'),
+          el('button', { class: 'sec', onclick: cancel }, 'Abbrechen')),
+        el('p', { class: 'note', text: 'Gespeichert wird mit Deinem Namen. Frühere Fassungen bleiben erhalten und lassen sich unter «Änderungen» ansehen.' }));
+    }
+    function section(x) {
+      const ns = notes(x.id), box = el('div', { class: 'wkhist', hidden: true }), nd = { text: '' };
+      const showHist = async () => {
+        if (!box.hidden) { box.hidden = true; return; }
+        try {
+          const h = await API.wiki.hist(x.id);
+          box.replaceChildren(el('h3', { text: 'Änderungen an diesem Abschnitt' }),
+            h.length < 2 ? el('p', { class: 'note', text: 'Noch keine Änderungen – das ist die erste Fassung.' }) : h.slice(1).map((v, k) => el('div', { class: 'wkver' },
+              el('div', { class: 'small muted', text: `Fassung ${v.rev} · ${v.by} · ${dtm(v.at)}` }),
+              h[k].title !== v.title ? el('div', { class: 'small' }, 'Titel: ', el('del', { text: h[k].title }), ' ', el('ins', { text: v.title })) : null,
+              el('div', { class: 'wkdiff' }, wordDiff(h[k].body, v.body).map(([t, w]) => t === '=' ? w : el(t === '+' ? 'ins' : 'del', { text: w }))))).reverse());
+          box.hidden = false;
+        } catch (e) { err(e); }
+      };
+      const rm = el('span', { hidden: true },
+        el('button', { class: 'danger small', onclick: async () => { try { await API.wiki.remove(x.id); msg('Abschnitt «' + x.title + '» entfernt.', 'warn'); reload(); } catch (e) { err(e); } } }, 'Ja, entfernen'),
+        el('button', { class: 'ghost', onclick: () => { rm.hidden = true; } }, 'Abbrechen'));
+      return [el('section', { class: 'card stack wksec', id: 'wk-' + x.id },
+        WK.edit === x.id ? editor(x, false) : [
+          el('div', { class: 'wkhead' }, el('h2', { text: x.title }),
+            el('span', { class: 'noprint row' },
+              x.rev > 1 ? el('span', { class: 'badge y', text: `geändert · ${x.by} · ${dtm(x.at)}` }) : null,
+              el('button', { class: 'sec small', onclick: () => { WK = { edit: x.id, add: null }; reload(); } }, 'Bearbeiten'),
+              el('button', { class: 'ghost', onclick: showHist }, 'Änderungen' + (x.rev > 1 ? ` (${x.rev - 1})` : '')),
+              S.me.admin ? [el('button', { class: 'ghost', onclick: () => { rm.hidden = false; } }, 'entfernen'), rm] : null)),
+          el('div', { class: 'wkbody' }, mdBlocks(x.body)),
+          box,
+          el('div', { class: 'wknotes' },
+            ns.map(n => el('div', { class: 'wknote' }, el('div', { class: 'small muted' }, `${n.by} · ${dtm(n.at)} `,
+              (n.mine || S.me.admin) ? el('button', { class: 'ghost noprint', onclick: async () => { try { await API.wiki.delNote(x.id, n.id); reload(); } catch (e) { err(e); } } }, 'entfernen') : null),
+              el('div', { style: 'white-space:pre-wrap', text: n.text }))),
+            el('details', { class: 'noprint' }, el('summary', { text: ns.length ? '+ Kommentar hinzufügen' : '+ Kommentar oder Input zu diesem Abschnitt' }),
+              el('div', { class: 'stack', style: 'margin-top:8px' }, ta(nd, 'text', () => {}, 'Dein Input – sichtbar für alle, mit Deinem Namen'),
+                el('div', {}, el('button', { class: 'sec', onclick: async () => { try { await API.wiki.note(x.id, nd.text); msg('Kommentar gespeichert.'); reload(); } catch (e) { err(e); } } }, 'Kommentar speichern')))))]),
+        WK.add === x.id ? el('section', { class: 'card stack' }, el('h2', { text: 'Neuer Abschnitt' }), editor({ after: x.id }, true))
+          : el('div', { class: 'wkadd noprint' }, el('button', { class: 'ghost', onclick: () => { WK = { edit: null, add: x.id }; reload(); } }, '+ Abschnitt hier einfügen'))];
+    }
+    const changed = W.sections.filter(x => x.rev > 1).length;
+    shell('preread',
+      titleRow({ title: 'Pre-Read und Traktandenliste', cls: 'start short' }),
+      el('div', { class: 'card stack pol-next noprint' },
+        !W.open && S.me.editor ? el('div', { class: 'hinweis' }, 'Entwurf: Im Moment sehen nur Admin und Redaktion das Pre-Read. ',
+          S.me.admin ? el('button', { class: 'sec small', onclick: async () => { try { await API.wiki.setOpen(true); msg('Pre-Read für alle freigegeben.'); reload(); } catch (e) { err(e); } } }, 'Für alle freigeben') : null) : null,
+        W.open && S.me.admin ? el('p', { class: 'note' }, 'Für alle freigegeben. ', el('button', { class: 'ghost', onclick: async () => { try { await API.wiki.setOpen(false); reload(); } catch (e) { err(e); } } }, 'Freigabe zurücknehmen')) : null,
+        W.sections.length ? [
+          el('p', { text: 'Das Pre-Read fasst die persönlichen Vorbereitungen zusammen. Es ist ein gemeinsames Arbeitspapier: Alle können jeden Abschnitt bearbeiten, Abschnitte einfügen und kommentieren. Jede Änderung ist mit Namen und Zeitpunkt sichtbar; frühere Fassungen gehen nicht verloren.' }),
+          el('div', { class: 'row' },
+            el('button', { class: 'sec', onclick: () => window.print() }, 'Drucken / als PDF speichern'),
+            el('span', { class: 'note', text: `${changed} von ${W.sections.length} Abschnitten geändert · ${W.notes.length} Kommentare` }))]
+          : el('p', { class: 'note', text: 'Das Pre-Read ist noch nicht freigegeben. Es erscheint hier, sobald es bereit ist.' })),
+      W.sections.map(section));
+    if (!keep && location.hash.includes('~')) { const t = document.getElementById('wk-' + location.hash.split('~')[1]); if (t) t.scrollIntoView(); }
   }
 
   // ---------- Admin ----------
@@ -1028,6 +1153,7 @@
     const h = (location.hash || '#start').slice(1);
     if (h.startsWith('teil-')) { const x = h.slice(5).toUpperCase(); return viewPart(FROM_SHOWN[x] || x); }
     if (h === 'gemeinsam') return viewShared();
+    if (h.startsWith('preread')) return viewPreread();
     if (h === 'admin') return viewAdmin();
     if (h === 'texte') return viewTexte();
     if (h === 'protokoll') return viewProtokoll();

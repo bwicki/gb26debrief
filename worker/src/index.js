@@ -8,7 +8,7 @@
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.3.1';
+const VERSION = '0.4.0';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 // Seit 0.3.0 sichtbar A–G: die Retrospektive (intern E) ist Teil von C; intern F, G, H heissen sichtbar E, F, G
@@ -249,6 +249,82 @@ async function route(req, env, url) {
     const r = await env.DB.prepare('SELECT mime, data FROM images WHERE id = ?').bind(seg[2]).first();
     if (!r) throw new HttpError(404, 'notfound', 'Bild nicht gefunden');
     return new Response(b64bytes(r.data), { headers: { 'Content-Type': r.mime, 'Cache-Control': 'private, max-age=604800' } });
+  }
+
+  // ----- Pre-Read (ab 0.4.0): Abschnitte, die alle Eingeladenen bearbeiten und kommentieren können. Jede Änderung wird
+  // mit Namen und als eigene Fassung gespeichert (wiki_hist). Bis zur Freigabe durch den Admin sehen es nur Admin und Redaktion.
+  if (seg[1] === 'wiki') {
+    const me = await who(req, env);
+    const staff = me.is_admin === 1 || me.is_admin === 2;
+    const open = (await setting(env, 'wiki_open')) === '1';
+    if (p === '/api/wiki/open' && M === 'PUT') {
+      if (me.is_admin !== 1) throw new HttpError(403, 'admin', 'Nur für den Admin');
+      const on = !!(await body(req)).open;
+      await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('wiki_open', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(on ? '1' : '0').run();
+      await logEvent(env, 'system', me, on ? 'Pre-Read für alle freigegeben' : 'Pre-Read wieder nur für Admin und Redaktion');
+      return json({ ok: true, open: on });
+    }
+    if (!open && !staff) { if (M === 'GET' && seg.length === 2) return json({ ok: true, open: false, sections: [], notes: [] }); throw new HttpError(403, 'wiki', 'Das Pre-Read ist noch nicht freigegeben'); }
+    const now = new Date().toISOString();
+    if (seg.length === 2 && M === 'GET') {
+      const s = await env.DB.prepare('SELECT id, sort, title, body, rev, by, at FROM wiki WHERE gone = 0 ORDER BY sort, id').all();
+      const n = await env.DB.prepare('SELECT id, sid, by, pid, at, text FROM wiki_notes ORDER BY id').all();
+      return json({ ok: true, open, sections: s.results, notes: n.results.map(x => ({ id: x.id, sid: x.sid, by: x.by, at: x.at, text: x.text, mine: x.pid === me.id })) });
+    }
+    if (seg.length === 2 && M === 'POST') {           // neuer Abschnitt, hinter «after» oder am Schluss
+      const b = await body(req);
+      const title = text(b.title, 200, 'Titel'); if (!title) throw bad('title', 'Titel fehlt');
+      const bd = text(b.body, 20000, 'Text');
+      const after = b.after ? await env.DB.prepare('SELECT sort FROM wiki WHERE id = ?').bind(String(b.after)).first() : null;
+      let sort;
+      if (after) {
+        const nx = await env.DB.prepare('SELECT min(sort) AS s FROM wiki WHERE sort > ?').bind(after.sort).first();
+        sort = nx && nx.s != null ? (after.sort + nx.s) / 2 : after.sort + 10;
+      } else { const mx = await env.DB.prepare('SELECT max(sort) AS s FROM wiki').first(); sort = (mx && mx.s != null ? mx.s : 0) + 10; }
+      const id = newId();
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO wiki (id, sort, title, body, rev, by, at) VALUES (?, ?, ?, ?, 1, ?, ?)').bind(id, sort, title, bd, me.name, now),
+        env.DB.prepare('INSERT INTO wiki_hist (sid, rev, title, body, by, at) VALUES (?, 1, ?, ?, ?, ?)').bind(id, title, bd, me.name, now)
+      ]);
+      await logEvent(env, 'teilnahme', me, `Pre-Read: Abschnitt «${title}» hinzugefügt`);
+      return json({ ok: true, id });
+    }
+    const cur = seg[2] ? await env.DB.prepare('SELECT id, title, body, rev FROM wiki WHERE id = ? AND gone = 0').bind(seg[2]).first() : null;
+    if (!cur) throw new HttpError(404, 'notfound', 'Abschnitt nicht gefunden');
+    if (seg.length === 3 && M === 'PUT') {
+      const b = await body(req);
+      if (Number(b.base) !== cur.rev) throw new HttpError(409, 'conflict', 'Dieser Abschnitt wurde inzwischen von jemand anderem geändert. Bitte die Seite neu laden und die Änderung nochmals eintragen.');
+      const title = text(b.title, 200, 'Titel') || cur.title, bd = text(b.body, 20000, 'Text');
+      if (title === cur.title && bd === cur.body) return json({ ok: true, rev: cur.rev });
+      const r = await env.DB.prepare('UPDATE wiki SET title = ?, body = ?, rev = rev + 1, by = ?, at = ? WHERE id = ? AND rev = ?').bind(title, bd, me.name, now, cur.id, cur.rev).run();
+      if (!r.meta.changes) throw new HttpError(409, 'conflict', 'Dieser Abschnitt wurde inzwischen geändert. Bitte neu laden.');
+      await env.DB.prepare('INSERT INTO wiki_hist (sid, rev, title, body, by, at) VALUES (?, ?, ?, ?, ?, ?)').bind(cur.id, cur.rev + 1, title, bd, me.name, now).run();
+      await logEvent(env, 'teilnahme', me, `Pre-Read: Abschnitt «${title}» geändert`);
+      return json({ ok: true, rev: cur.rev + 1 });
+    }
+    if (seg.length === 3 && M === 'DELETE') {
+      if (me.is_admin !== 1) throw new HttpError(403, 'admin', 'Abschnitte entfernt nur der Admin');
+      await env.DB.prepare('UPDATE wiki SET gone = 1 WHERE id = ?').bind(cur.id).run();
+      await logEvent(env, 'system', me, `Pre-Read: Abschnitt «${cur.title}» entfernt`);
+      return json({ ok: true });
+    }
+    if (seg[3] === 'hist' && M === 'GET') {
+      const r = await env.DB.prepare('SELECT rev, title, body, by, at FROM wiki_hist WHERE sid = ? ORDER BY rev').bind(cur.id).all();
+      return json({ ok: true, hist: r.results });
+    }
+    if (seg[3] === 'notes' && seg.length === 4 && M === 'POST') {
+      const t = text((await body(req)).text, 2000, 'Kommentar'); if (!t) throw bad('text', 'Kommentar fehlt');
+      await env.DB.prepare('INSERT INTO wiki_notes (sid, by, pid, at, text) VALUES (?, ?, ?, ?, ?)').bind(cur.id, me.name, me.id, now, t).run();
+      await logEvent(env, 'teilnahme', me, `Pre-Read: Kommentar zu «${cur.title}»`);
+      return json({ ok: true });
+    }
+    if (seg[3] === 'notes' && seg.length === 5 && M === 'DELETE') {
+      const n = await env.DB.prepare('SELECT id, pid FROM wiki_notes WHERE id = ? AND sid = ?').bind(Number(seg[4]), cur.id).first();
+      if (!n) throw new HttpError(404, 'notfound', 'Kommentar nicht gefunden');
+      if (n.pid !== me.id && me.is_admin !== 1) throw new HttpError(403, 'admin', 'Nur eigene Kommentare lassen sich entfernen');
+      await env.DB.prepare('DELETE FROM wiki_notes WHERE id = ?').bind(n.id).run();
+      return json({ ok: true });
+    }
   }
 
 

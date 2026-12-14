@@ -91,3 +91,32 @@ CREATE TABLE IF NOT EXISTS links (
   participant_id TEXT PRIMARY KEY,
   token          TEXT NOT NULL
 );
+
+-- Pre-Read (ab 0.4.0): gemeinsam bearbeitbare Abschnitte. Jede Fassung steht mit Namen in wiki_hist; Kommentare in wiki_notes.
+CREATE TABLE IF NOT EXISTS wiki (
+  id    TEXT PRIMARY KEY,
+  sort  REAL NOT NULL DEFAULT 0,
+  title TEXT NOT NULL,
+  body  TEXT NOT NULL DEFAULT '',
+  rev   INTEGER NOT NULL DEFAULT 1,
+  by    TEXT NOT NULL DEFAULT '',
+  at    TEXT NOT NULL,
+  gone  INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS wiki_hist (
+  sid   TEXT NOT NULL,
+  rev   INTEGER NOT NULL,
+  title TEXT NOT NULL,
+  body  TEXT NOT NULL,
+  by    TEXT NOT NULL,
+  at    TEXT NOT NULL,
+  PRIMARY KEY (sid, rev)
+) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS wiki_notes (
+  id   INTEGER PRIMARY KEY AUTOINCREMENT,
+  sid  TEXT NOT NULL,
+  by   TEXT NOT NULL,
+  pid  TEXT,
+  at   TEXT NOT NULL,
+  text TEXT NOT NULL
+);

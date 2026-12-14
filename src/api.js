@@ -39,6 +39,16 @@
     saveTexts: (content, base, summary) => call('PUT', '/api/texts', { content, base: base || null, summary: summary || '' }),
     images: () => call('GET', '/api/images').then(j => j.images),
     log: text => call('POST', '/api/log', { text }),
+    wiki: {
+      get: () => call('GET', '/api/wiki'),
+      save: (id, base, title, body) => call('PUT', '/api/wiki/' + id, { base, title, body }),
+      add: (title, body, after) => call('POST', '/api/wiki', { title, body, after: after || null }),
+      remove: id => call('DELETE', '/api/wiki/' + id),
+      hist: id => call('GET', '/api/wiki/' + id + '/hist').then(j => j.hist),
+      note: (id, text) => call('POST', '/api/wiki/' + id + '/notes', { text }),
+      delNote: (id, nid) => call('DELETE', '/api/wiki/' + id + '/notes/' + nid),
+      setOpen: open => call('PUT', '/api/wiki/open', { open })
+    },
     image,
     admin: {
       participants: () => call('GET', '/api/admin/participants').then(j => j.participants),
