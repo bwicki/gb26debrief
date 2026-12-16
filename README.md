@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.6.3 · README Dok. 261214-06**
+**App 0.7.0 · README Dok. 261216-01**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -228,3 +228,15 @@ mit den nummerierten Bezugspunkten.
 
 Seit 0.6.3 lassen sich die Folien unter «Texte» → «Präsentation am Debriefing: Folien» bearbeiten (Zeiten, Überzeile, Titel, Text,
 Inhalt, Reihenfolge, ausblenden, neue Folien). Gespeichert wird wie bei den übrigen Texten in `settings.content` (Schlüssel `folien`).
+
+## Regie, Ideen und neue Präsentation (ab 0.7.0)
+
+- `#regie` (Admin und Redaktion): Folien bearbeiten, während `#beamer` auf einem anderen Bildschirm läuft. Speichern schreibt
+  wie «Texte» in `settings.content`; die Präsentation prüft alle 2 Sekunden die Fassung (`cv`) und lädt neu. «Zeigen» setzt die
+  aktuelle Folie (`settings.beam`: Index, Kennung `sid`, Titel); alle offenen Präsentationen folgen.
+- Präsentation, Abstimmungen, Parkplatz und Ideen (`/api/admin/live/*`) stehen auch der Redaktion offen.
+- Folien: Polaroid aus dem Bildbestand; unten rechts Symbole für Parkplatz (Taste P), Ideen zur Folie (Taste I) und QR-Code;
+  Esc schliesst. Folienart `extern` und die Felder `url`/`urlt` zeigen einen Link-Knopf (neuer Tab) für Beiträge auf fremden Websites.
+- Ideen und Inputs je Folie: Tabelle `ideas` (`sid`, Titel, Text, von); Eingabe am Beamer oder vom Handy (zur gerade gezeigten
+  Folie). Folienart `ideen` zeigt alle gesammelt.
+- Der Folienvorschlag in `src/content.js` folgt dem Muster Erkenntnis – Frage – Vorschlag je Thema.

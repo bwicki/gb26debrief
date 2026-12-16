@@ -231,7 +231,8 @@
   // ---------- Rahmen ----------
   function shell(active, ...content) {
     const nav = [['start', 'Start'], ['teil-A', 'Persönliche Vorbereitung'], ['preread', 'Pre-Read'], ['team27', 'Team GB27'], ['gemeinsam', 'Links und Infos zum Debriefing']];
-    if (S.me.admin) nav.push(['admin', 'Admin'], ['abstimmung', 'Abstimmung'], ['protokoll', 'Protokoll']);
+    if (S.me.editor) nav.push(['regie', 'Regie'], ['abstimmung', 'Abstimmung']);
+    if (S.me.admin) nav.push(['admin', 'Admin'], ['protokoll', 'Protokoll']);
     if (S.me.editor) nav.push(['texte', 'Texte']);
     if (!content.flat(Infinity).includes(msgs)) content.unshift(msgs);
     app.replaceChildren(
@@ -870,6 +871,7 @@
     const K = 'gb26.live.pid';
     let pid = LS.get(K, null), people = null, poll = null, d = {}, lastKey = '', saveT = null, dead = false;
     const box = el('div', { class: 'stack' }), stat = el('span', { class: 'note' });
+    const slideEl = el('b', { text: '–' });
     app.replaceChildren(el('main', { class: 'live' },
       el('div', { class: 'livehead' }, el('img', { src: './img/logo-gbts.png', alt: '' }), el('strong', { text: 'Debriefing GB26 · Abstimmung' })), box));
     const me = () => (people || []).find(x => x.id === pid);
@@ -888,8 +890,11 @@
         el('div', {}, el('button', { class: 'sec', onclick: async () => { try { await API.live.park(code, pid, pk.text); pk.text = ''; pkIn.value = ''; park.open = false; stat2.textContent = '✓ Thema parkiert – es steht auf dem Beamer.'; } catch (e) { stat2.textContent = e.message; } } }, 'Parkieren')),
         el('p', { class: 'note', text: 'Erscheint mit Deinem Namen auf dem Beamer.' })));
       const stat2 = el('p', { class: 'note' });
+      const idd = { text: '' }, idIn = ta(idd, 'text', () => {}, 'Idee, Input oder Massnahme');
+      const idea = el('details', { class: 'card' }, el('summary', {}, 'Idee oder Input zur aktuellen Folie'), el('div', { class: 'stack', style: 'margin-top:8px' }, el('p', { class: 'note' }, 'Gerade auf dem Beamer: ', slideEl), idIn,
+        el('div', {}, el('button', { class: 'sec', onclick: async () => { try { await API.live.idea(code, pid, idd.text); idd.text = ''; idIn.value = ''; idea.open = false; stat2.textContent = '✓ Idee gespeichert – sie steht bei der Folie auf dem Beamer.'; } catch (e) { stat2.textContent = e.message; } } }, 'Senden'))));
       if (!poll) return box.replaceChildren(el('div', { class: 'card stack' }, el('h1', { text: 'Hallo ' + me().name.split(' ')[0] }),
-        el('p', { text: 'Im Moment ist keine Frage offen. Die nächste erscheint hier von selbst – lass die Seite einfach offen.' }), who), park, stat2);
+        el('p', { text: 'Im Moment ist keine Frage offen. Die nächste erscheint hier von selbst – lass die Seite einfach offen.' }), who), idea, park, stat2);
       const rest = el('b', {});
       const rows = poll.opts.map(o => {
         const n = el('span', { class: 'cnt' }), row = el('div', { class: 'opt' });
@@ -901,7 +906,7 @@
       });
       box.replaceChildren(el('div', { class: 'card stack' }, el('h1', { text: poll.title }),
         el('p', {}, 'Verteile ', String(poll.points), ' Punkte (auch mehrere auf dieselbe Antwort). Noch frei: ', rest),
-        rows.map(r => r.row), stat, who), park, stat2);
+        rows.map(r => r.row), stat, who), idea, park, stat2);
       rows.forEach(r => r.upd());
     }
     async function tick() {
@@ -909,6 +914,7 @@
       try {
         const j = await API.live.get(code, pid, !people);
         if (j.people) people = j.people;
+        slideEl.textContent = j.slide || '–';
         const key = (pid || '') + '|' + (j.poll ? j.poll.id + JSON.stringify(j.poll.opts) + j.poll.points : '');
         if (key !== lastKey) { lastKey = key; poll = j.poll; d = j.mine || {}; stat.textContent = j.mine ? '✓ gespeichert – ändern kannst Du, solange die Frage offen ist' : ''; render(); }
       } catch (e) {
@@ -920,7 +926,7 @@
   const POLL_ST = { neu: ['neu', ''], offen: ['offen', 'g'], zu: ['geschlossen', 'y'] };
   let PE = null;   // Frage in Bearbeitung
   async function viewLiveAdmin() {
-    if (!S.me.admin) return viewStart();
+    if (!S.me.editor) return viewStart();
     shell('abstimmung', el('h1', { text: 'Live-Abstimmung' }), el('div', { class: 'card', text: 'Wird geladen …' }));
     let L; try { L = await API.admin.live(); } catch (e) { err(e); return; }
     const re = () => viewLiveAdmin(), act = fn => async () => { try { await fn(); re(); } catch (e) { err(e); } };
@@ -952,29 +958,43 @@
           el('button', { class: 'ghost', onclick: act(() => API.admin.deletePoll(x.id)) }, 'Frage löschen'))])),
       PE === 'new' ? el('div', { class: 'card stack' }, el('h2', { text: 'Neue Frage' }), editor(null)) : el('div', {}, el('button', { class: 'sec', onclick: () => { PE = 'new'; re(); } }, '+ Neue Frage')));
   }
-  // Präsentation am Debriefing: Folien (C.folien) mit Zeitanzeige, rechts immer QR-Code und Parkplatz; Abstimmungen als Folien.
+  // Präsentation am Debriefing: Folien (C.folien) mit Zeitanzeige und Polaroid; unten rechts Parkplatz, Ideen und QR-Code zum Aufklappen.
+  // Die aktuelle Folie liegt auf dem Server (beam): So folgen zweite Bildschirme, die Regie kann springen, und Handys wissen, wozu eine Idee gehört.
   let BEAM = { key: null };
+  const CID = Math.random().toString(36).slice(2, 10);
+  const folien = () => (C.folien || []).filter(x => !x.aus);
+  const sidOf = (f, i) => f.sid || ((f.k === 'wiki' || f.k === 'poll') ? f.k + ':' + f.id : 'f' + i);
+  const folTitle = (f, W, L) => f.t || (f.k === 'wiki' && W ? ((W.sections || []).find(x => x.id === f.id) || {}).title : '') || (f.k === 'poll' && L ? ((L.polls || []).find(x => x.id === f.id) || {}).title : '') || '';
+  async function reloadTexts() { const t = await API.texts(); C = merge(DEF, t && t.content); TM = (t && t.meta) || TM; }
+  const FOL_KINDS = [['text', 'Text'], ['ablauf', 'Eröffnung: Text und Ablauftabelle'], ['zeit', 'Zeitstrahl mit Karte'], ['extern', 'Beitrag auf externer Website (Link)'], ['ideen', 'Gesammelte Ideen und Inputs'], ['park', 'Parkplatz']];
   async function viewBeamer() {
-    if (!S.me.admin) return viewStart();
+    if (!S.me.editor) return viewStart();
     liveStop();
-    const F = (C.folien || []).filter(x => !x.aus);
-    let idx = Math.min(F.length - 1, Math.max(0, LS.get('gb26.beam.i', 0)));
-    const top = el('div', { class: 'btop' }), stage = el('div', { class: 'bstage' }), ctl = el('div', { class: 'bctl' });
-    const qrBox = el('div', {}), cnt = el('div', { class: 'bcnt' }), parkList = el('div', { class: 'bpark' }), pd = { text: '' };
-    const parkIn = tx(pd, 'text', () => {}, 'Thema parkieren …');
-    const addPark = async () => { if (!pd.text.trim()) return; try { await API.admin.addPark(pd.text); pd.text = ''; parkIn.value = ''; parkIn.blur(); tick(); } catch (e) { /* nächster Abruf */ } };
-    parkIn.addEventListener('keydown', e => { if (e.key === 'Enter') addPark(); });
-    const side = el('div', { class: 'bside' }, qrBox, cnt, el('h3', { text: 'Parkplatz' }), parkList, el('div', { class: 'row bparkin' }, parkIn, el('button', { class: 'sec small', onclick: addPark }, '+')));
-    app.replaceChildren(el('main', { class: 'beamer' }, top, el('div', { class: 'bmain' }, stage, side), ctl));
-    let L = null, W = null, key = '', refs = {}, qrCode = null, parkKey = '';
-    const go = d => { const n = idx + d; if (n < 0 || n >= F.length) return; idx = n; LS.set('gb26.beam.i', idx); key = ''; draw(); API.wiki.get().then(w => { if (JSON.stringify(w.sections) !== JSON.stringify(W && W.sections)) { W = w; key = ''; draw(); } }).catch(() => {}); };
-    BEAM.key = e => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(1); } else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(-1); } };
+    let F = folien();
+    const clamp = n => Math.min(F.length - 1, Math.max(0, n | 0));
+    let idx = clamp(LS.get('gb26.beam.i', 0));
+    const top = el('div', { class: 'btop' }), stage = el('div', { class: 'bstage' }), ctl = el('div', { class: 'bctl' }), dock = el('div', { class: 'bdock' }), drawer = el('aside', { class: 'bdrawer', hidden: true });
+    app.replaceChildren(el('main', { class: 'beamer' }, top, el('div', { class: 'bmain' }, stage), ctl, dock, drawer));
+    let L = null, W = null, key = '', refs = {}, cv, seenAt = 0, panel = null, dkey = '', cnt = null;
+    const cur = () => F[idx], curSid = () => sidOf(cur(), idx);
+    const push = () => API.admin.setBeam({ i: idx, sid: curSid(), t: folTitle(cur(), W, L), by: CID }).then(r => { seenAt = r.beam.at; }).catch(() => {});
+    const go = d => { const n = idx + d; if (n < 0 || n >= F.length) return; idx = n; LS.set('gb26.beam.i', idx); key = ''; dkey = ''; draw(); push();
+      API.wiki.get().then(w => { if (JSON.stringify(w.sections) !== JSON.stringify(W && W.sections)) { W = w; key = ''; draw(); } }).catch(() => {}); };
+    const openPanel = p => { panel = panel === p ? null : p; dkey = ''; drawPanel(); };
+    BEAM.key = e => { if (e.key === 'Escape' && panel) { panel = null; drawPanel(); return; }
+      if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(1); } else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(-1); }
+      else if (e.key === 'p') openPanel('park'); else if (e.key === 'i') openPanel('ideen'); };
     document.addEventListener('keydown', BEAM.key);
     const hm = t => { const [h, m] = String(t).split(':').map(Number), d = new Date(); d.setHours(h, m, 0, 0); return d; };
     const act = fn => async () => { try { await fn(); await tick(); } catch (e) { ctl.prepend(el('span', { class: 'badge r', text: e.message })); } };
-    const parkItems = big => (L ? L.park : []).map(x => el('div', { class: 'pk' + (x.done ? ' done' : ''), title: 'Antippen: erledigt / offen', onclick: act(() => API.admin.patchPark(x.id, !x.done)) },
-      el('span', { text: x.text }), big ? el('span', { class: 'small muted', text: ' · ' + x.by }) : null));
+    const ideasOf = sid => (L ? L.ideas : []).filter(x => x.sid === sid);
+    function bpol() {
+      if (!POL.list.length) return null;
+      const im = POL.list[(idx * 7 + 3) % POL.list.length], img = el('img', { alt: im.cap || 'Bild vom GB26' });
+      polUrl(im.id).then(u => { img.src = u; }).catch(() => {});
+      return el('figure', { class: 'bpol', style: 'transform:rotate(' + (idx % 2 ? -3.5 : 3) + 'deg)' }, img, el('figcaption', { text: im.cap || '' }));
+    }
     // Zeitstrahl: Trajektorie je Phase eingefärbt, Bezugspunkte nummeriert (gleiche Nummern in der Liste daneben)
     async function beamMap(box, list) {
       try { await Promise.all([loadLeaflet(), loadTrack()]); } catch (e) { box.textContent = e.message; return; }
@@ -996,69 +1016,175 @@
       map.fitBounds(tr.pts, { padding: [18, 18] });
     }
     function clock() {
-      const f = F[idx]; if (!f) return;
+      const f = cur(); if (!f) return;
       const now = new Date(), left = Math.round((hm(f.e) - now) / 60000);
       const t = top.querySelector('.btime'); if (!t) return;
-      t.textContent = now.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) + ' · ' + (f.z === f.e ? '' : left >= 0 ? `bis ${f.e} – noch ${left} min` : `${-left} min über der Zeit (Soll ${f.e})`);
-      t.classList.toggle('over', left < 0 && f.z !== f.e);
+      t.textContent = now.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) + (f.z === f.e || !f.e ? '' : ' · ' + (left >= 0 ? `bis ${f.e} – noch ${left} min` : `${-left} min über der Zeit (Soll ${f.e})`));
+      t.classList.toggle('over', left < 0 && f.z !== f.e && !!f.e);
+    }
+    // Aufklappbares Feld rechts: Parkplatz, Ideen zur Folie oder QR-Code
+    function drawPanel() {
+      const f = cur(); if (!L || !f) return;
+      const pc = L.park.filter(x => !x.done).length, ic = ideasOf(curSid()).length;
+      dock.replaceChildren(
+        el('button', { class: 'bico' + (panel === 'park' ? ' on' : ''), title: 'Parkplatz (Taste P)', onclick: () => openPanel('park') }, el('span', { class: 'psign', text: 'P' }), 'Parkplatz', pc ? el('span', { class: 'bn', text: String(pc) }) : null),
+        el('button', { class: 'bico' + (panel === 'ideen' ? ' on' : ''), title: 'Ideen und Inputs zu dieser Folie (Taste I)', onclick: () => openPanel('ideen') }, el('span', { class: 'isign', text: '✎' }), 'Ideen', ic ? el('span', { class: 'bn', text: String(ic) }) : null),
+        el('button', { class: 'bico' + (panel === 'qr' ? ' on' : ''), title: 'QR-Code für die Handys', onclick: () => openPanel('qr') }, 'QR'));
+      drawer.hidden = !panel; if (!panel) return;
+      const k = panel + '|' + curSid() + '|' + (panel === 'park' ? JSON.stringify(L.park) : panel === 'ideen' ? JSON.stringify(ideasOf(curSid())) : L.code);
+      if (k === dkey) return; dkey = k;
+      const d = { text: '' }, head = t => el('div', { class: 'bdh' }, el('h3', { text: t }), el('button', { class: 'ghost', title: 'Schliessen (Esc)', onclick: () => { panel = null; drawPanel(); } }, '✕'));
+      const input = (ph, add) => { const inp = ta(d, 'text', () => {}, ph); const run = async () => { if (!d.text.trim()) return; try { await add(d.text); d.text = ''; dkey = ''; await tick(); } catch (e) { /* nächster Abruf */ } };
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(); } });
+        setTimeout(() => inp.focus(), 30);
+        return el('div', { class: 'stack' }, inp, el('div', {}, el('button', { onclick: run }, 'Hinzufügen'), el('span', { class: 'note', text: '  Enter = hinzufügen' }))); };
+      const row = (x, onTap, onDel) => el('div', { class: 'pk' + (x.done ? ' done' : '') }, el('span', { onclick: onTap || null, text: x.text }), el('span', { class: 'small muted', text: ' · ' + x.by }), el('button', { class: 'ghost', title: 'entfernen', onclick: onDel }, '✕'));
+      if (panel === 'park') drawer.replaceChildren(head('Parkplatz'), el('p', { class: 'note', text: 'Themen, für die heute die Zeit nicht reicht. Antippen = erledigt.' }),
+        el('div', { class: 'bdl' }, L.park.map(x => row(x, act(() => API.admin.patchPark(x.id, !x.done)), act(() => API.admin.deletePark(x.id))))), input('Thema parkieren …', t => API.admin.addPark(t)));
+      else if (panel === 'ideen') drawer.replaceChildren(head('Ideen und Inputs'), el('p', { class: 'note', text: 'Zu dieser Folie: ' + folTitle(f, W, L) + '. Auch vom Handy über den QR-Code.' }),
+        el('div', { class: 'bdl' }, ideasOf(curSid()).map(x => row(x, null, act(() => API.admin.deleteIdea(x.id))))), input('Idee, Input oder Massnahme …', t => API.admin.addIdea({ sid: curSid(), st: folTitle(f, W, L), text: t, by: 'Moderation' })));
+      else { const u = liveUrl(L.code), box = el('div', { class: 'bqrbig' });
+        drawer.replaceChildren(head('Mit dem Handy mitmachen'), box, el('div', { class: 'burl', text: u.replace(/^https:\/\//, '') }), el('p', { class: 'note', text: 'Scannen, Namen wählen: abstimmen, Ideen zur Folie eingeben, Themen parkieren.' }));
+        qrImg(u, 10).then(i => box.replaceChildren(i)).catch(() => {}); }
     }
     function draw() {
-      const f = F[idx]; if (!f || !L) return;
+      const f = cur(); if (!f || !L) return;
       const sec = f.k === 'wiki' ? ((W && W.sections) || []).find(x => x.id === f.id) : null;
       const poll = f.k === 'poll' ? L.polls.find(x => x.id === f.id) : null;
-      const k = idx + '|' + (poll ? poll.state + JSON.stringify(poll.opts) : '') + (sec ? sec.rev : '') + (f.k === 'park' ? parkKey : '');
-      if (k === key) return; key = k; refs = {};
-      const title = f.t || (sec && sec.title) || (poll && poll.title) || '';
-      top.replaceChildren(el('span', { class: 'bgrp', text: (f.g ? f.g + ' · ' : '') + f.z + (f.z !== f.e ? '–' + f.e : '') }), el('span', { class: 'btime' }), el('span', { class: 'bnr', text: `${idx + 1} / ${F.length}` }));
-      const body = [];
+      const k = idx + '|' + JSON.stringify(f) + (poll ? poll.state + JSON.stringify(poll.opts) : '') + (sec ? sec.rev : '') + (f.k === 'park' ? JSON.stringify(L.park) : '') + (f.k === 'ideen' ? JSON.stringify(L.ideas) : '');
+      if (k === key) return; key = k; refs = {}; cnt = null;
+      top.replaceChildren(el('span', { class: 'bgrp', text: (f.g ? f.g + ' · ' : '') + (f.z || '') + (f.e && f.z !== f.e ? '–' + f.e : '') }), el('span', { class: 'btime' }), el('span', { class: 'bnr', text: `${idx + 1} / ${F.length}` }));
+      const body = [], mark = bl => { bl.forEach(n => { const fe = n.firstElementChild, b = n.tagName === 'P' && fe && fe.tagName === 'B' && n.textContent.trimStart().startsWith(fe.textContent) ? fe.textContent : ''; if (/^Frage/.test(b)) n.className = 'bfrage'; else if (/^Vorschlag/.test(b)) n.className = 'bvor'; }); return bl; };
+      let pol = true;
       if (f.k === 'poll') {
+        pol = false;
         if (!poll) body.push(el('p', { text: 'Diese Frage gibt es nicht (mehr) – unter «Abstimmung» prüfen.' }));
         else {
           const order = poll.state === 'zu' ? poll.opts.slice().sort((a, b) => (poll.sums[b.id] || 0) - (poll.sums[a.id] || 0)) : poll.opts;
+          const qr = el('div', { class: 'bpollqr' }); cnt = el('div', { class: 'bcnt' });
+          if (poll.state !== 'zu') qrImg(liveUrl(L.code), 8).then(i => qr.prepend(i)).catch(() => {});
+          qr.append(cnt);
           body.push(el('div', { class: 'bstate' }, poll.state === 'offen' ? 'Abstimmung offen – QR-Code scannen, ' + poll.points + ' Punkte verteilen' : poll.state === 'zu' ? 'Ergebnis' : 'Noch nicht geöffnet'),
-            ...order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
-              return el('div', { class: 'brow' }, el('div', { class: 'blab', text: o.t }), el('div', { class: 'btrack' }, bar), num); }));
+            el('div', { class: 'bpoll' }, el('div', {}, order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
+              return el('div', { class: 'brow' }, el('div', { class: 'blab', text: o.t }), el('div', { class: 'btrack' }, bar), num); })), qr));
         }
       } else if (f.k === 'wiki') {
-        const bl = sec ? mdBlocks(sec.body) : [el('p', { text: 'Abschnitt nicht gefunden – ist das Pre-Read erreichbar?' })];
-        bl.forEach(n => { if (n.tagName === 'P' && n.firstChild && n.firstChild.tagName === 'B' && /^Frage/.test(n.firstChild.textContent)) n.className = 'bfrage'; });
-        body.push(el('div', { class: 'bbody' }, bl));
+        body.push(el('div', { class: 'bbody' }, mark(sec ? mdBlocks(sec.body) : [el('p', { text: 'Abschnitt nicht gefunden – ist das Pre-Read erreichbar?' })])));
       } else if (f.k === 'zeit') {
+        pol = false;
         const mapBox = el('div', { class: 'bmap' }), listBox = el('div', { class: 'bzlist' });
         body.push(el('div', { class: 'bzeit' }, mapBox, listBox));
         beamMap(mapBox, listBox);
       } else if (f.k === 'park') {
-        body.push(el('div', { class: 'bbody bparkbig' }, L.park.length ? parkItems(true) : el('p', { text: 'Der Parkplatz ist leer.' })));
+        body.push(el('div', { class: 'bbody bparkbig' }, L.park.length ? L.park.map(x => el('div', { class: 'pk' + (x.done ? ' done' : '') }, el('span', { text: x.text }), el('span', { class: 'small muted', text: ' · ' + x.by }))) : el('p', { text: 'Der Parkplatz ist leer.' })));
+      } else if (f.k === 'ideen') {
+        const groups = []; L.ideas.forEach(x => { let g = groups.find(y => y.sid === x.sid); if (!g) groups.push(g = { sid: x.sid, st: x.st, list: [] }); g.list.push(x); });
+        const order = F.map((x, i) => sidOf(x, i)); groups.sort((a, b) => order.indexOf(a.sid) - order.indexOf(b.sid));
+        body.push(el('div', { class: 'bbody bideen' }, groups.length ? groups.map(g => el('div', { class: 'big' }, el('b', { text: g.st || 'Ohne Folie' }), el('ul', {}, g.list.map(x => el('li', {}, x.text, el('span', { class: 'small muted', text: ' · ' + x.by }))))))
+          : el('p', { text: 'Noch keine Ideen gesammelt. Unten rechts «Ideen» öffnen oder vom Handy eingeben.' })));
       } else {
-        body.push(el('div', { class: 'bbody' }, mdBlocks(f.b || '')));
+        body.push(el('div', { class: 'bbody' }, mark(mdBlocks(f.b || ''))));
         if (f.k === 'ablauf') body.push(el('table', { class: 'grid bablauf' }, el('tbody', {}, (C.ablauf || []).map(a => el('tr', {}, el('td', { class: 'mono', text: a.z }), el('td', { text: a.t }))))));
       }
-      stage.replaceChildren(el('h1', { text: title }), ...body);
+      if (f.url) body.push(el('p', {}, el('a', { class: 'btn blink', href: f.url, target: '_blank', rel: 'noopener' }, (f.urlt || 'Öffnen') + ' ↗'), el('span', { class: 'note', text: '  öffnet in einem neuen Tab; zurück mit Tab schliessen' })));
+      else if (f.k === 'extern') body.push(el('p', { class: 'note', text: 'Noch kein Link hinterlegt – in der Regie bei dieser Folie eintragen. Der Beitrag läuft im Browser der Vortragenden.' }));
+      stage.replaceChildren(...[pol ? bpol() : null, el('h1', { text: folTitle(f, W, L) }), ...body].filter(Boolean));
       ctl.replaceChildren(...[
-        el('a', { class: 'btn sec', href: '#abstimmung' }, '‹ App'),
+        el('a', { class: 'btn sec', href: '#regie' }, '‹ Regie'),
         el('button', { class: 'sec', disabled: idx <= 0, onclick: () => go(-1) }, '‹ zurück'),
         poll ? (poll.state === 'offen' ? el('button', { onclick: act(() => API.admin.patchPoll(poll.id, { state: 'zu' })) }, 'Schliessen und Ergebnis zeigen')
           : el('button', { onclick: act(() => API.admin.patchPoll(poll.id, { state: 'offen' })) }, poll.state === 'zu' ? 'Nochmals öffnen' : 'Abstimmung öffnen')) : null,
         el('button', { disabled: idx >= F.length - 1, onclick: () => go(1) }, 'weiter ›'),
-        el('span', { class: 'note', text: idx < F.length - 1 ? 'Danach: ' + (F[idx + 1].t || (((W && W.sections) || []).find(x => x.id === F[idx + 1].id) || {}).title || (L.polls.find(x => x.id === F[idx + 1].id) || {}).title || '') + ' · Pfeiltasten ← →' : '' })].filter(Boolean));
+        el('span', { class: 'note', text: idx < F.length - 1 ? 'Danach: ' + folTitle(F[idx + 1], W, L) + ' · Pfeiltasten ← →, P = Parkplatz, I = Ideen' : '' })].filter(Boolean));
       clock();
     }
     async function tick() {
       try { L = await API.admin.live(); } catch (e) { return; }
-      if (qrCode !== L.code) { qrCode = L.code; const u = liveUrl(L.code); qrBox.replaceChildren(await qrImg(u, 10), el('div', { class: 'burl', text: u.replace(/^https:\/\//, '') })); }
-      const pk = JSON.stringify(L.park);
-      if (pk !== parkKey) { parkKey = pk; parkList.replaceChildren(...(L.park.length ? parkItems(false) : [el('p', { class: 'note', text: 'Noch nichts parkiert. Hier oder vom Handy aus eintragen.' })])); }
-      draw();
-      const f = F[idx], poll = f && f.k === 'poll' ? L.polls.find(x => x.id === f.id) : null;
+      if (cv === undefined) {
+        cv = L.cv;
+        if (L.beam && Date.now() - L.beam.at < 12 * 3600e3) { const n = F.findIndex((x, i) => sidOf(x, i) === L.beam.sid); idx = clamp(n >= 0 ? n : L.beam.i); seenAt = L.beam.at; } else push();
+      } else if (L.cv !== cv) { cv = L.cv; const sid = curSid(); try { await reloadTexts(); } catch (e) { /* nächster Abruf */ } F = folien(); const n = F.findIndex((x, i) => sidOf(x, i) === sid); idx = clamp(n >= 0 ? n : idx); key = ''; dkey = ''; }
+      if (L.beam && L.beam.by !== CID && L.beam.at > seenAt) { seenAt = L.beam.at; const n = F.findIndex((x, i) => sidOf(x, i) === L.beam.sid), m = clamp(n >= 0 ? n : L.beam.i);
+        if (m !== idx) { idx = m; LS.set('gb26.beam.i', idx); key = ''; dkey = ''; } }
+      draw(); drawPanel();
+      const f = cur(), poll = f && f.k === 'poll' ? L.polls.find(x => x.id === f.id) : null;
       if (poll) {
         const max = Math.max(1, ...poll.opts.map(o => poll.sums[o.id] || 0));
         for (const o of poll.opts) { const r = refs[o.id]; if (!r) continue; const v = poll.sums[o.id] || 0; r.bar.style.width = (v / max * 100) + '%'; r.num.textContent = v; }
+        if (cnt) cnt.textContent = `${poll.voters} von ${L.team} haben abgestimmt`;
       }
-      cnt.textContent = poll ? `${poll.voters} von ${L.team} haben abgestimmt` : '';
       clock();
     }
     try { W = await API.wiki.get(); } catch (e) { W = null; }
     await tick(); LIVE_T = setInterval(tick, 2000);
+  }
+
+  // ---------- Regie: Folien bearbeiten, während die Präsentation auf dem anderen Bildschirm läuft (Admin und Redaktion) ----------
+  const RG = { sel: 0, d: null, dirty: false };
+  async function viewRegie() {
+    if (!S.me.editor) return viewStart();
+    liveStop();
+    let L, W;
+    try { [L, W] = await Promise.all([API.admin.live(), API.wiki.get()]); } catch (e) { err(e); return; }
+    if (!RG.d) RG.d = clone(C.folien || []);
+    const D = RG.d; RG.sel = Math.min(D.length - 1, Math.max(0, RG.sel));
+    const f = D[RG.sel], re = () => { const y = window.scrollY; viewRegie().then(() => window.scrollTo(0, y)); }, ch = () => { RG.dirty = true; const s = document.getElementById('rg-st'); if (s) s.textContent = 'Ungespeicherte Änderungen'; };
+    const sid = (x, i) => sidOf(x, i);
+    async function save(quiet) {
+      D.forEach((x, i) => { if (!x.sid) x.sid = 'n' + Date.now().toString(36) + i; });
+      const NE = clone(C); NE.folien = clone(D); const ov = diff(DEF, NE);
+      try { const r = await API.saveTexts(Object.keys(ov).length ? ov : null, TM && TM.v, 'Präsentation'); TM = r.meta; C = merge(DEF, ov); if (E) E.folien = clone(C.folien); RG.dirty = false;
+        if (!quiet) msg('Gespeichert – die Präsentation übernimmt die Änderung innert 2 Sekunden.'); return true; }
+      catch (e) { if (e.status !== 409) { err(e); return false; }
+        try { await reloadTexts(); } catch (x) { err(x); return false; }
+        msg('Jemand anders hat inzwischen Texte gespeichert. Der neue Stand ist geladen – bitte nochmals «Speichern».', 'warn'); return false; }
+    }
+    const show = async i => { if (RG.dirty && !(await save(true))) return; const vis = D.filter(x => !x.aus), x = D[i];
+      try { await API.admin.setBeam({ i: Math.max(0, vis.indexOf(x)), sid: sid(x, i), t: folTitle(x, W, L), by: 'regie' }); msg('Auf dem Beamer: ' + folTitle(x, W, L)); re(); } catch (e) { err(e); } };
+    const cur = (f.k === 'wiki' || f.k === 'poll') ? f.k + ':' + f.id : f.k;
+    const opts = [...FOL_KINDS, ...W.sections.map(x => ['wiki:' + x.id, 'Pre-Read: ' + x.title]), ...L.polls.map(x => ['poll:' + x.id, 'Abstimmung: ' + x.title])];
+    const lab = (t, n) => el('label', { class: 'rgl' }, el('span', { text: t }), n);
+    const sec = f.k === 'wiki' ? W.sections.find(x => x.id === f.id) : null, wd = { body: sec ? sec.body : '' };
+    const bta = ta(f, 'b', ch, 'Text der Folie'); bta.style.minHeight = '260px';
+    const wta = sec ? ta(wd, 'body', () => {}, 'Text des Pre-Read-Abschnitts') : null; if (wta) wta.style.minHeight = '260px';
+    const liveSid = L.beam ? L.beam.sid : null, ideas = L.ideas.filter(x => x.sid === sid(f, RG.sel));
+    const act = fn => async () => { try { await fn(); re(); } catch (e) { err(e); } };
+    shell('regie', titleRow({ title: 'Regie', cls: 'start short' }),
+      el('div', { class: 'card stack pol-next' },
+        el('p', { text: 'Präsentation auf dem einen Bildschirm, Regie auf dem anderen: Hier Folien anpassen und speichern – die laufende Präsentation übernimmt Texte, Zeiten und Reihenfolge innert 2 Sekunden. «Zeigen» springt auf dem Beamer zu einer Folie.' }),
+        el('div', { class: 'row' }, el('a', { class: 'btn', href: '#beamer', target: '_blank', rel: 'noopener' }, 'Präsentation in neuem Fenster öffnen ↗'),
+          el('a', { class: 'btn sec', href: '#abstimmung' }, 'Abstimmungen'), el('a', { class: 'btn sec', href: '#preread' }, 'Pre-Read'),
+          el('button', { onclick: async () => { if (await save()) re(); } }, 'Speichern'), el('span', { id: 'rg-st', class: 'note', text: RG.dirty ? 'Ungespeicherte Änderungen' : 'Alles gespeichert' }),
+          el('button', { class: 'ghost', onclick: () => { RG.d = clone(DEF.folien); RG.dirty = true; re(); } }, 'Vorschlag wiederherstellen'))),
+      el('div', { class: 'rg' },
+        el('div', { class: 'card rglist' }, D.map((x, i) => el('div', { class: 'rgrow' + (i === RG.sel ? ' sel' : '') + (x.aus ? ' aus' : '') + (sid(x, i) === liveSid ? ' live' : ''), 'data-sid': sid(x, i), onclick: () => { RG.sel = i; re(); } },
+          el('span', { class: 'mono small', text: x.z || '' }), el('span', { class: 'rgt', text: folTitle(x, W, L) || '(ohne Titel)' }),
+          sid(x, i) === liveSid ? el('span', { class: 'badge g', text: 'live' }) : null,
+          el('button', { class: 'ghost', title: 'Auf dem Beamer zeigen', onclick: e => { e.stopPropagation(); show(i); } }, 'zeigen'))),
+          el('div', { style: 'padding-top:8px' }, el('button', { class: 'sec', onclick: () => { D.splice(RG.sel + 1, 0, { sid: 'n' + Date.now().toString(36), z: f.e || '', e: f.e || '', k: 'text', t: 'Neue Folie', b: '' }); RG.sel++; RG.dirty = true; re(); } }, '+ Folie nach der gewählten'))),
+        el('div', { class: 'stack' },
+          el('div', { class: 'card stack' },
+            el('div', { class: 'spread' }, el('h2', { text: `Folie ${RG.sel + 1} von ${D.length}` }),
+              el('span', { class: 'row' }, el('button', { class: 'ghost', disabled: RG.sel === 0, onclick: () => { D.splice(RG.sel - 1, 0, D.splice(RG.sel, 1)[0]); RG.sel--; RG.dirty = true; re(); } }, '↑'),
+                el('button', { class: 'ghost', disabled: RG.sel === D.length - 1, onclick: () => { D.splice(RG.sel + 1, 0, D.splice(RG.sel, 1)[0]); RG.sel++; RG.dirty = true; re(); } }, '↓'),
+                el('button', { class: 'ghost', onclick: () => { if (f.aus) delete f.aus; else f.aus = true; RG.dirty = true; re(); } }, f.aus ? 'einblenden' : 'ausblenden'),
+                el('button', { class: 'sec', onclick: () => show(RG.sel) }, 'Auf dem Beamer zeigen'))),
+            el('div', { class: 'rgf' }, lab('Beginn', tx(f, 'z', ch, '15:40')), lab('Ende', tx(f, 'e', ch, '15:55')), lab('Überzeile', tx(f, 'g', ch, 'z. B. Schlüsselmoment a')),
+              lab('Inhalt', el('select', { onchange: e => { const [k, id] = e.target.value.split(':'); f.k = k; if (id) f.id = id; else delete f.id; RG.dirty = true; re(); } }, opts.map(o => el('option', { value: o[0], selected: o[0] === cur ? true : null }, o[1]))))),
+            lab('Titel' + (f.k === 'wiki' || f.k === 'poll' ? ' (leer = Titel des Abschnitts bzw. der Frage)' : ''), tx(f, 't', ch, 'Titel der Folie')),
+            f.k === 'wiki' ? [el('p', { class: 'note', text: 'Diese Folie zeigt den Pre-Read-Abschnitt «' + (sec ? sec.title : '?') + '». Änderungen hier gelten auch im Pre-Read und werden dort mit Namen vermerkt.' }), wta,
+                el('div', {}, el('button', { class: 'sec', onclick: act(async () => { await API.wiki.save(sec.id, sec.rev, sec.title, wd.body); msg('Abschnitt gespeichert.'); }) }, 'Abschnitt speichern'))]
+              : f.k === 'poll' ? el('p', { class: 'note' }, 'Frage und Antworten bearbeitest Du unter ', el('a', { href: '#abstimmung', text: 'Abstimmungen' }), '. Geöffnet und geschlossen wird direkt in der Präsentation.')
+              : ['zeit', 'park', 'ideen'].includes(f.k) ? el('p', { class: 'note', text: 'Der Inhalt dieser Folie entsteht automatisch.' })
+              : [lab('Text (**fett**, - Aufzählung; «**Frage:**» und «**Vorschlag:**» am Absatzanfang werden hervorgehoben)', bta)],
+            el('div', { class: 'rgf' }, lab('Link auf der Folie (z. B. Website der Vortragenden)', tx(f, 'url', ch, 'https://…')), lab('Beschriftung des Link-Knopfs', tx(f, 'urlt', ch, 'Präsentation öffnen'))),
+            el('div', {}, el('button', { onclick: async () => { if (await save()) re(); } }, 'Speichern'))),
+          el('div', { class: 'card stack' }, el('h3', { text: 'Ideen und Inputs zu dieser Folie (' + ideas.length + ')' }),
+            ideas.length ? ideas.map(x => el('div', { class: 'pk' }, el('span', { text: x.text }), el('span', { class: 'small muted', text: ' · ' + x.by }), el('button', { class: 'ghost', onclick: act(() => API.admin.deleteIdea(x.id)) }, '✕'))) : el('p', { class: 'note', text: 'Noch keine.' }),
+            el('h3', { text: 'Parkplatz (' + L.park.length + ')' }),
+            L.park.length ? L.park.map(x => el('div', { class: 'pk' + (x.done ? ' done' : '') }, el('span', { text: x.text }), el('span', { class: 'small muted', text: ' · ' + x.by }), el('button', { class: 'ghost', onclick: act(() => API.admin.deletePark(x.id)) }, '✕'))) : el('p', { class: 'note', text: 'Leer.' })))));    // welche Folie gerade läuft: alle 3 Sekunden nachführen, ohne die Eingabe zu stören
+    LIVE_T = setInterval(async () => { try { const l = await API.admin.live(), ls = l.beam ? l.beam.sid : null;
+      document.querySelectorAll('.rgrow').forEach(r => r.classList.toggle('live', r.dataset.sid === ls)); } catch (e) { /* nächster Abruf */ } }, 3000);
   }
 
   // ---------- Admin ----------
@@ -1279,7 +1405,7 @@
     if (!E) E = clone(C);
     if (!E.folien) E.folien = clone(C.folien || []);
     if (!FREF.loaded) { FREF.loaded = true;   // Abschnitte und Fragen für die Auswahl bei den Folien
-      Promise.all([API.wiki.get().then(w => { FREF.wiki = w.sections; }).catch(() => {}), S.me.admin ? API.admin.live().then(l => { FREF.polls = l.polls; }).catch(() => {}) : null])
+      Promise.all([API.wiki.get().then(w => { FREF.wiki = w.sections; }).catch(() => {}), API.admin.live().then(l => { FREF.polls = l.polls; }).catch(() => {})])
         .then(() => { if (location.hash === '#texte' && !document.activeElement.matches('input, textarea')) viewTexte(); }); }
     const ch = () => { dirty = true; const s = document.getElementById('texte-st'); if (s) s.textContent = 'Ungespeicherte Änderungen'; };
     const rr = () => { const y = window.scrollY; const open = [...document.querySelectorAll('details[data-sec]')].filter(x => x.open).map(x => x.dataset.sec); viewTexte(); document.querySelectorAll('details[data-sec]').forEach(x => { if (open.includes(x.dataset.sec)) x.open = true; }); window.scrollTo(0, y); };
@@ -1391,10 +1517,10 @@
         fT(E.h, 'trainings_frage', 'Frage Trainings'), fT(E.h, 'voraus_frage', 'Frage Voraussetzungen'), fT(E.h, 'anliegen_frage', 'Frage Anliegen')),
       sec('Präsentation am Debriefing: Folien', reset('folien'),
         el('p', { class: 'note', text: 'Reihenfolge, Zeiten und Texte der Folien. «Beginn» und «Ende» steuern die Zeitanzeige oben in der Präsentation. Folien vom Typ «Pre-Read» zeigen den gewählten Abschnitt in seiner aktuellen Fassung (Text dort bearbeiten), Folien vom Typ «Abstimmung» die gewählte Frage (unter «Abstimmung» bearbeiten). Ist bei diesen der Titel leer, gilt der Titel des Abschnitts oder der Frage. Im Text: - Aufzählung, **fett**.' }),
-        items(E.folien, [{ k: 'z', l: 'Beginn (z. B. 15:40)', w: '160px' }, { k: 'e', l: 'Ende (z. B. 15:55)', w: '160px' }, { k: 'g', l: 'Überzeile (z. B. Schlüsselmoment a)' }, { k: 't', l: 'Titel' }, { k: 'b', l: 'Text der Folie (nur bei «Text» und «Eröffnung»)', area: true }],
+        items(E.folien, [{ k: 'z', l: 'Beginn (z. B. 15:40)', w: '160px' }, { k: 'e', l: 'Ende (z. B. 15:55)', w: '160px' }, { k: 'g', l: 'Überzeile (z. B. Schlüsselmoment a)' }, { k: 't', l: 'Titel' }, { k: 'b', l: 'Text der Folie (nur bei «Text», «Eröffnung» und externem Beitrag)', area: true }, { k: 'url', l: 'Link auf der Folie (https://…)' }, { k: 'urlt', l: 'Beschriftung des Link-Knopfs' }],
           { showId: false, add: () => ({ z: '', e: '', k: 'text', t: 'Neue Folie', b: '' }), sub: it => {
             const cur = (it.k === 'wiki' || it.k === 'poll') ? it.k + ':' + it.id : it.k;
-            const opts = [['text', 'Text'], ['ablauf', 'Eröffnung: Text und Ablauftabelle'], ['zeit', 'Zeitstrahl mit Karte'], ['park', 'Parkplatz'],
+            const opts = [...FOL_KINDS,
               ...FREF.wiki.map(x => ['wiki:' + x.id, 'Pre-Read: ' + x.title]), ...FREF.polls.map(x => ['poll:' + x.id, 'Abstimmung: ' + x.title])];
             if (!opts.some(o => o[0] === cur)) opts.push([cur, cur + ' (nicht gefunden)']);
             return el('label', { class: 'small' }, 'Inhalt ', el('select', { onchange: e => { const [k, id] = e.target.value.split(':'); it.k = k; if (id) it.id = id; else delete it.id; ch(); } },
@@ -1443,6 +1569,7 @@
     if (h === 'team27') return viewTeam();
     if (h === 'abstimmung') return viewLiveAdmin();
     if (h === 'beamer') return viewBeamer();
+    if (h === 'regie') return viewRegie();
     if (h === 'admin') return viewAdmin();
     if (h === 'texte') return viewTexte();
     if (h === 'protokoll') return viewProtokoll();

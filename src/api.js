@@ -41,6 +41,7 @@
     log: text => call('POST', '/api/log', { text }),
     live: {
       get: (code, pid, people) => call('GET', '/api/live?code=' + encodeURIComponent(code) + (pid ? '&pid=' + encodeURIComponent(pid) : '') + (people ? '&people=1' : '')),
+      idea: (code, pid, text) => call('POST', '/api/live/idea?code=' + encodeURIComponent(code), { pid, text }),
       park: (code, pid, text) => call('POST', '/api/live/park?code=' + encodeURIComponent(code), { pid, text }),
       vote: (code, pid, poll, data) => call('POST', '/api/live/vote?code=' + encodeURIComponent(code), { pid, poll, data })
     },
@@ -71,6 +72,9 @@
       anon: () => call('GET', '/api/admin/anon').then(j => j.items),
       live: () => call('GET', '/api/admin/live'),
       liveCode: () => call('POST', '/api/admin/live/code'),
+      setBeam: o => call('PUT', '/api/admin/live/beam', o),
+      addIdea: o => call('POST', '/api/admin/live/ideas', o),
+      deleteIdea: id => call('DELETE', '/api/admin/live/ideas/' + id),
       addPark: text => call('POST', '/api/admin/live/park', { text }),
       patchPark: (id, done) => call('PATCH', '/api/admin/live/park/' + id, { done }),
       deletePark: id => call('DELETE', '/api/admin/live/park/' + id),

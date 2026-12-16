@@ -259,3 +259,26 @@ table.bablauf{font-size:clamp(13px,1.25vw,20px);margin-top:1vh} table.bablauf td
 .bparkbig{display:flex;flex-direction:column;gap:.6vh} .bparkbig .pk{font-size:inherit}
 .bbody{font-size:clamp(14px,1.36vw,23px)} .bstage h1{font-size:clamp(22px,2.5vw,40px);margin:.1em 0 .5em}
 .wksec ~ .pk,#parkplatz .pk{cursor:default;font-size:14px}
+
+/* Präsentation ab 0.7.0: volle Breite, Polaroid, Symbole unten rechts, aufklappbares Feld; Regie */
+main.beamer{position:relative} .bmain{grid-template-columns:1fr}
+.bpol{float:right;margin:0 1vw 1.5vh 2.5vw;background:#fff;padding:.7vw .7vw 0;box-shadow:0 6px 18px rgba(0,0,0,.22);width:15vw;max-width:260px}
+.bpol img{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#e9ecf0} .bpol figcaption{font-size:clamp(9px,.8vw,13px);text-align:center;min-height:2.6em;display:flex;align-items:center;justify-content:center;color:var(--text)}
+p.bvor{background:var(--ok-bg);border-left:6px solid var(--ok-fg);padding:.5em .7em;border-radius:6px} p.bfrage,p.bvor{clear:none;overflow:hidden}
+.bpoll{display:grid;grid-template-columns:1fr minmax(160px,16vw);gap:2.5vw;align-items:start} .bpollqr{text-align:center} .bpollqr img.qr{width:100%;height:auto;image-rendering:pixelated;border:1px solid var(--border);border-radius:10px}
+.bideen{columns:2;column-gap:3vw} .bideen .big{break-inside:avoid;margin-bottom:1vh} .bideen ul{margin:.2em 0 0;padding-left:1.1em}
+a.blink{font-size:clamp(15px,1.5vw,24px);padding:.6em 1.1em}
+.bdock{position:absolute;right:3vw;bottom:62px;display:flex;gap:8px;z-index:6}
+.bico{display:flex;align-items:center;gap:7px;background:#fff;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:7px 14px;box-shadow:0 2px 8px rgba(0,0,0,.14);font-weight:600} .bico.on{border-color:var(--primary);background:var(--sel)}
+.psign{background:#1d4ed8;color:#fff;border-radius:5px;width:1.5em;height:1.5em;line-height:1.5em;text-align:center;font-weight:800} .isign{font-size:1.15em}
+.bn{background:var(--red,#C00000);color:#fff;border-radius:999px;min-width:1.5em;padding:0 .4em;text-align:center;font-size:.8em}
+.bdrawer{position:absolute;right:0;top:0;bottom:0;width:min(440px,36vw);background:#fff;border-left:1px solid var(--border);box-shadow:-8px 0 24px rgba(0,0,0,.16);padding:18px;z-index:8;display:flex;flex-direction:column;gap:10px}
+.bdrawer[hidden]{display:none} .bdh{display:flex;justify-content:space-between;align-items:center} .bdh h3{margin:0;font-size:20px}
+.bdl{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px} .bdrawer .pk{display:flex;gap:6px;align-items:flex-start;font-size:15px} .bdrawer .pk span:first-child{flex:1;cursor:pointer} .bqrbig img.qr{width:100%;height:auto;image-rendering:pixelated}
+.rg{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:14px;align-items:start} @media(max-width:900px){.rg{grid-template-columns:1fr}}
+.rglist{padding:8px;max-height:78vh;overflow:auto;position:sticky;top:8px}
+.rgrow{display:grid;grid-template-columns:3.2em 1fr auto auto;gap:6px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:14px} .rgrow:hover{background:var(--hair)}
+.rgrow.sel{background:var(--sel);font-weight:600} .rgrow.aus{opacity:.45;text-decoration:line-through} .rgrow.live{box-shadow:inset 3px 0 0 var(--ok-fg)} .rgt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rgf{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px} .rgl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)} .rgl input,.rgl select,.rgl textarea{width:100%}
+.rgl{text-align:left} .rgl span{text-align:left}
+.bbody{font-size:clamp(15px,1.6vw,28px)}

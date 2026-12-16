@@ -153,3 +153,13 @@ CREATE TABLE IF NOT EXISTS parking (
   at   TEXT NOT NULL,
   done INTEGER NOT NULL DEFAULT 0
 );
+
+-- Ideen und Inputs je Folie der Präsentation (ab 0.7.0): von der Moderation oder vom Handy; sid = Kennung der Folie, st = ihr Titel
+CREATE TABLE IF NOT EXISTS ideas (
+  id   INTEGER PRIMARY KEY AUTOINCREMENT,
+  sid  TEXT NOT NULL DEFAULT '',
+  st   TEXT NOT NULL DEFAULT '',
+  text TEXT NOT NULL,
+  by   TEXT NOT NULL DEFAULT '',
+  at   TEXT NOT NULL
+);

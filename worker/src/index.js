@@ -8,7 +8,7 @@
 // erst nach der Frist heraus, auch an den Admin. Das Protokoll (Tabelle «events») hält fest, wann jemand die Seite
 // öffnet und Teile mit Namen speichert – anonymes Absenden wird bewusst nicht protokolliert.
 
-const VERSION = '0.6.3';
+const VERSION = '0.7.0';
 const PARTS_NAMED = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 const PARTS_ANON = ['B', 'C', 'D', 'E', 'F', 'G'];
 // Seit 0.3.0 sichtbar A–G: die Retrospektive (intern E) ist Teil von C; intern F, G, H heissen sichtbar E, F, G
@@ -174,7 +174,15 @@ async function route(req, env, url) {
       const pid = url.searchParams.get('pid') || '';
       let mine = null;
       if (open && pid) { const v = await env.DB.prepare('SELECT data FROM votes WHERE poll_id = ? AND participant_id = ?').bind(open.id, pid).first(); mine = v ? JSON.parse(v.data) : null; }
-      return json({ ok: true, people: url.searchParams.get('people') ? (await liveTeam(env)).map(x => ({ id: x.id, name: x.name })) : undefined, poll: open ? pollOut(open) : null, mine });
+      return json({ ok: true, people: url.searchParams.get('people') ? (await liveTeam(env)).map(x => ({ id: x.id, name: x.name })) : undefined, poll: open ? pollOut(open) : null, mine, slide: (JSON.parse(await setting(env, 'beam') || 'null') || {}).t || '' });
+    }
+    if (p === '/api/live/idea' && M === 'POST') {       // Idee oder Input vom Handy zur Folie, die gerade gezeigt wird
+      const b = await body(req), person = (await liveTeam(env)).find(x => x.id === b.pid);
+      if (!person) throw bad('pid', 'Bitte zuerst den Namen wählen');
+      const t = text(b.text, 400, 'Idee'); if (!t) throw bad('text', 'Text fehlt');
+      const bm = JSON.parse(await setting(env, 'beam') || 'null') || {};
+      await env.DB.prepare('INSERT INTO ideas (sid, st, text, by, at) VALUES (?, ?, ?, ?, ?)').bind(bm.sid || '', bm.t || '', t, person.name, new Date().toISOString()).run();
+      return json({ ok: true });
     }
     if (p === '/api/live/park' && M === 'POST') {       // Thema vom Handy auf den Parkplatz
       const b = await body(req), person = (await liveTeam(env)).find(x => x.id === b.pid);
@@ -426,8 +434,8 @@ async function route(req, env, url) {
 
   // ----- Admin -----
   if (seg[1] === 'admin') {
-    const A = await admin(req, env);
     const sub = seg.slice(2);
+    const A = sub[0] === 'live' ? await editor(req, env) : await admin(req, env);   // Präsentation, Abstimmung, Parkplatz, Ideen: auch Redaktion
     if (sub[0] === 'participants') {
       if (sub.length === 1 && M === 'GET') {
         const r = await env.DB.prepare('SELECT id, name, funktion, team, is_admin, link_state, done, sort FROM participants ORDER BY sort, name').all();
@@ -501,7 +509,19 @@ async function route(req, env, url) {
         const polls = (await env.DB.prepare('SELECT * FROM polls ORDER BY sort, id').all()).results;
         const out = []; for (const r of polls) out.push(Object.assign(pollOut(r), await pollSums(env, r)));
         const park = (await env.DB.prepare('SELECT id, text, by, at, done FROM parking ORDER BY id').all()).results;
-        return json({ ok: true, code, team: (await liveTeam(env)).length, polls: out, park });
+        const ideas = (await env.DB.prepare('SELECT id, sid, st, text, by, at FROM ideas ORDER BY id').all()).results;
+        const cm = JSON.parse(await setting(env, 'content_meta') || 'null');
+        return json({ ok: true, code, team: (await liveTeam(env)).length, polls: out, park, ideas, beam: JSON.parse(await setting(env, 'beam') || 'null'), cv: cm ? cm.v : null });
+      }
+      if (sub[1] === 'beam' && M === 'PUT') {            // aktuelle Folie der Präsentation (für Regie, zweite Bildschirme und Handys)
+        const b = await body(req), v = { i: Math.max(0, Math.floor(Number(b.i) || 0)), sid: text(b.sid, 60, 'Folie'), t: text(b.t, 200, 'Titel'), by: text(b.by, 40, 'Quelle'), at: Date.now() };
+        await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('beam', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(v)).run();
+        return json({ ok: true, beam: v });
+      }
+      if (sub[1] === 'ideas') {                          // Ideen und Inputs je Folie
+        if (sub.length === 2 && M === 'POST') { const b = await body(req), t = text(b.text, 400, 'Idee'); if (!t) throw bad('text', 'Text fehlt');
+          await env.DB.prepare('INSERT INTO ideas (sid, st, text, by, at) VALUES (?, ?, ?, ?, ?)').bind(text(b.sid, 60, 'Folie'), text(b.st, 200, 'Titel'), t, text(b.by, 80, 'Von') || 'Moderation', new Date().toISOString()).run(); return json({ ok: true }); }
+        if (sub.length === 3 && M === 'DELETE') { await env.DB.prepare('DELETE FROM ideas WHERE id = ?').bind(Number(sub[2])).run(); return json({ ok: true }); }
       }
       if (sub[1] === 'park') {                           // Parkplatz: Themen, die am Debriefing keinen Platz haben
         if (sub.length === 2 && M === 'POST') { const t = text((await body(req)).text, 300, 'Thema'); if (!t) throw bad('text', 'Thema fehlt');
