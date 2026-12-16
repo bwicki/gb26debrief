@@ -233,7 +233,7 @@
     const nav = [['start', 'Start'], ['teil-A', 'Persönliche Vorbereitung'], ['preread', 'Pre-Read'], ['team27', 'Team GB27'], ['gemeinsam', 'Links und Infos zum Debriefing']];
     if (S.me.editor) nav.push(['regie', 'Regie'], ['abstimmung', 'Abstimmung']);
     if (S.me.admin) nav.push(['admin', 'Admin'], ['protokoll', 'Protokoll']);
-    if (S.me.editor) nav.push(['texte', 'Texte']);
+    if (S.me.editor) nav.push(['texte', 'Texte'], ['druck', 'Gesamt-PDF']);
     if (!content.flat(Infinity).includes(msgs)) content.unshift(msgs);
     app.replaceChildren(
       el('header', { class: 'top' },
@@ -853,8 +853,8 @@
 
   // ---------- Live-Abstimmung (ab 0.5.0) ----------
   // Handy: #live=<Code> (aus dem QR-Code, ohne persönlichen Link). Admin: #abstimmung (Fragen), #beamer (Anzeige).
-  let LIVE_T = null;
-  const liveStop = () => { if (LIVE_T) clearInterval(LIVE_T); LIVE_T = null; if (typeof BEAM !== 'undefined' && BEAM.key) { document.removeEventListener('keydown', BEAM.key); BEAM.key = null; } };
+  let LIVE_T = null, FILM_T = null;
+  const liveStop = () => { if (LIVE_T) clearInterval(LIVE_T); LIVE_T = null; if (FILM_T) clearInterval(FILM_T); FILM_T = null; if (typeof BEAM !== 'undefined' && BEAM.key) { document.removeEventListener('keydown', BEAM.key); BEAM.key = null; } };
   const liveUrl = code => CFG.appUrl + '#live=' + code;
   let QRL = null;
   function loadQr() {
@@ -973,10 +973,11 @@
     let F = folien();
     const clamp = n => Math.min(F.length - 1, Math.max(0, n | 0));
     let idx = clamp(LS.get('gb26.beam.i', 0));
-    const top = el('div', { class: 'btop' }), stage = el('div', { class: 'bstage' }), ctl = el('div', { class: 'bctl' }), dock = el('div', { class: 'bdock' }), drawer = el('aside', { class: 'bdrawer', hidden: true });
+    const mid = el('div', { class: 'bmid' }), top = el('div', { class: 'btop' }, el('img', { class: 'blogo', src: './img/logo-gbts.png', alt: 'Gas Balloon Team Switzerland' }), mid, el('img', { class: 'blogo', src: './img/logo-gb26.png', alt: 'Gordon Bennett 2026' })), stage = el('div', { class: 'bstage' }), ctl = el('div', { class: 'bctl' }), dock = el('div', { class: 'bdock' }), drawer = el('aside', { class: 'bdrawer', hidden: true });
     const qrFix = el('button', { class: 'bqrfix', title: 'QR-Code gross anzeigen', onclick: () => openPanel('qr') });   // bleibt auf jeder Folie unten rechts stehen
     let qrCode = null;
-    app.replaceChildren(el('main', { class: 'beamer' }, top, el('div', { class: 'bmain' }, stage), ctl, dock, qrFix, drawer));
+    const mainEl = el('main', { class: 'beamer' }, top, el('div', { class: 'bmain' }, stage), ctl, dock, qrFix, drawer);
+    app.replaceChildren(mainEl);
     let L = null, W = null, key = '', refs = {}, cv, seenAt = 0, panel = null, dkey = '', cnt = null;
     const cur = () => F[idx], curSid = () => sidOf(cur(), idx);
     const push = () => API.admin.setBeam({ i: idx, sid: curSid(), t: folTitle(cur(), W, L), by: CID }).then(r => { seenAt = r.beam.at; }).catch(() => {});
@@ -996,6 +997,23 @@
       const im = POL.list[(idx * 7 + 3) % POL.list.length], img = el('img', { alt: im.cap || 'Bild vom GB26' });
       polUrl(im.id).then(u => { img.src = u; }).catch(() => {});
       return el('figure', { class: 'bpol', style: 'transform:rotate(' + (idx % 2 ? -3.5 : 3) + 'deg)' }, img, el('figcaption', { text: im.cap || '' }));
+    }
+    // «Film» im Stil eines angepinnten Fotos: Bilderfilm aus den GB26-Bildern (Überblendung, langsame Kamerafahrt) oder ein Video (MP4-Adresse)
+    function bfilm(f) {
+      const scr = el('div', { class: 'bfscr' }), cap = el('figcaption', { text: f.filmt || '' });
+      const fig = el('figure', { class: 'bfilm' }, el('span', { class: 'bpin' }), scr, cap);
+      if (f.filmurl) {
+        const v = el('video', { src: f.filmurl, playsinline: true }); v.muted = true; v.loop = true; v.autoplay = true;
+        v.addEventListener('error', () => { scr.replaceChildren(el('div', { class: 'bfmiss', text: 'Das Video lässt sich nicht laden – Adresse in der Regie prüfen.' })); });
+        scr.append(v); return fig;
+      }
+      if (!POL.list.length) return null;
+      const a = el('img', { alt: '' }), b = el('img', { alt: '' }); scr.append(a, b);
+      let n = (idx * 5) % POL.list.length, front = b;
+      const show = () => { if (!document.body.contains(scr)) return; const im = POL.list[n % POL.list.length], k = n++, back = front === a ? b : a;
+        polUrl(im.id).then(u => { back.onload = () => { back.className = 'on kb' + (k % 4); front.className = ''; front = back; if (!f.filmt) cap.textContent = im.cap || ''; }; back.src = u; }).catch(() => {}); };
+      show(); FILM_T = setInterval(show, 6000);
+      return fig;
     }
     // Zeitstrahl: Trajektorie je Phase eingefärbt, Bezugspunkte nummeriert (gleiche Nummern in der Liste daneben)
     async function beamMap(box, list) {
@@ -1052,9 +1070,11 @@
       const f = cur(); if (!f || !L) return;
       const sec = f.k === 'wiki' ? ((W && W.sections) || []).find(x => x.id === f.id) : null;
       const poll = f.k === 'poll' ? L.polls.find(x => x.id === f.id) : null;
-      const k = idx + '|' + JSON.stringify(f) + (poll ? poll.state + JSON.stringify(poll.opts) : '') + (sec ? sec.rev : '') + (f.k === 'park' ? JSON.stringify(L.park) : '') + (f.k === 'ideen' ? JSON.stringify(L.ideas) : '');
+      const k = idx + '|' + JSON.stringify(f) + (poll ? poll.state + L.code + JSON.stringify(poll.opts) : '') + (sec ? sec.rev : '') + (f.k === 'park' ? JSON.stringify(L.park) : '') + (f.k === 'ideen' ? JSON.stringify(L.ideas) : '');
       if (k === key) return; key = k; refs = {}; cnt = null;
-      top.replaceChildren(el('span', { class: 'bgrp', text: (f.g ? f.g + ' · ' : '') + (f.z || '') + (f.e && f.z !== f.e ? '–' + f.e : '') }), el('span', { class: 'btime' }), el('span', { class: 'bnr', text: `${idx + 1} / ${F.length}` }));
+      if (FILM_T) { clearInterval(FILM_T); FILM_T = null; }
+      let bigQr = false;
+      mid.replaceChildren(el('span', { class: 'bgrp', text: (f.g ? f.g + ' · ' : '') + (f.z || '') + (f.e && f.z !== f.e ? '–' + f.e : '') }), el('span', { class: 'btime' }), el('span', { class: 'bnr', text: `${idx + 1} / ${F.length}` }));
       const body = [], mark = bl => { bl.forEach(n => { const fe = n.firstElementChild, b = n.tagName === 'P' && fe && fe.tagName === 'B' && n.textContent.trimStart().startsWith(fe.textContent) ? fe.textContent : ''; if (/^Frage/.test(b)) n.className = 'bfrage'; else if (/^Vorschlag/.test(b)) n.className = 'bvor'; }); return bl; };
       let pol = true;
       if (f.k === 'poll') {
@@ -1063,9 +1083,13 @@
         else {
           const order = poll.state === 'zu' ? poll.opts.slice().sort((a, b) => (poll.sums[b.id] || 0) - (poll.sums[a.id] || 0)) : poll.opts;
           const qr = el('div', { class: 'bpollqr' }); cnt = el('div', { class: 'bcnt' });
+          bigQr = poll.state !== 'zu';           // solange abgestimmt wird: grosser QR-Code direkt auf die Abstimmungsseite
+          if (bigQr) { const u = liveUrl(L.code), qb = el('div', { class: 'bqrpoll' });
+            qrImg(u, 12).then(i => qb.replaceChildren(i)).catch(() => {});
+            qr.append(el('div', { class: 'bqrcap', text: 'Hier abstimmen' }), qb, el('div', { class: 'burl', text: u.replace(/^https:\/\//, '') })); }
           qr.append(cnt);
           body.push(el('div', { class: 'bstate' }, poll.state === 'offen' ? 'Abstimmung offen – QR-Code scannen, ' + poll.points + ' Punkte verteilen' : poll.state === 'zu' ? 'Ergebnis' : 'Noch nicht geöffnet'),
-            el('div', { class: 'bpoll' + (order.length > 6 ? ' many' : '') }, el('div', {}, order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
+            el('div', { class: 'bpoll' + (order.length > 6 ? ' many' : '') + (bigQr ? ' qrbig' : '') }, el('div', {}, order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
               return el('div', { class: 'brow' }, el('div', { class: 'blab', text: o.t }), el('div', { class: 'btrack' }, bar), num); })), qr));
         }
       } else if (f.k === 'wiki') {
@@ -1088,7 +1112,9 @@
       }
       if (f.url) body.push(el('p', {}, el('a', { class: 'btn blink', href: f.url, target: '_blank', rel: 'noopener' }, (f.urlt || 'Öffnen') + ' ↗'), el('span', { class: 'note', text: '  öffnet in einem neuen Tab; zurück mit Tab schliessen' })));
       else if (f.k === 'extern') body.push(el('p', { class: 'note', text: 'Noch kein Link hinterlegt – in der Regie bei dieser Folie eintragen. Der Beitrag läuft im Browser der Vortragenden.' }));
-      stage.replaceChildren(...[pol ? bpol() : null, el('h1', { text: folTitle(f, W, L) }), ...body].filter(Boolean));
+      mainEl.classList.toggle('pollqr', bigQr);
+      const film = pol && (f.film === 'bilder' || f.filmurl) ? bfilm(f) : null;
+      stage.replaceChildren(...[film || (pol ? bpol() : null), el('h1', { text: folTitle(f, W, L) }), ...body].filter(Boolean));
       ctl.replaceChildren(...[
         el('a', { class: 'btn sec', href: '#regie' }, '‹ Regie'),
         el('button', { class: 'sec', disabled: idx <= 0, onclick: () => go(-1) }, '‹ zurück'),
@@ -1118,6 +1144,87 @@
     }
     try { W = await API.wiki.get(); } catch (e) { W = null; }
     await tick(); LIVE_T = setInterval(tick, 2000);
+  }
+
+  // ---------- Gesamt-PDF (ab 0.8.0): ganzer Inhalt der Plattform auf einer Druckseite (Admin und Redaktion) ----------
+  // Teil G (vertraulich) ist hier bewusst nicht vorgesehen: Er wird weder geladen noch gedruckt.
+  const DR = { sel: null };
+  async function viewDruck() {
+    if (!S.me.editor) return viewStart();
+    shell('druck', el('h1', { text: 'Gesamt-PDF' }), el('div', { class: 'card', text: 'Wird geladen …' }));
+    const adm = !!S.me.admin, miss = [];
+    const get = (fn, name, dflt) => fn().catch(e => { miss.push(name + ': ' + e.message); return dflt; });
+    const [W, L, T, docs, named, anon] = await Promise.all([
+      get(() => API.wiki.get(), 'Pre-Read', { sections: [], notes: [] }), get(() => API.admin.live(), 'Abstimmungen, Parkplatz, Ideen', { polls: [], park: [], ideas: [], team: 0 }),
+      get(() => API.team27(), 'Team GB27', { people: [] }), get(() => API.docs(), 'Unterlagen', []),
+      adm ? get(() => API.admin.named(), 'Antworten mit Namen', []) : [], adm && !S.open ? get(() => API.admin.anon(), 'Anonyme Antworten', []) : []]);
+    const SECS = [['ablauf', 'Ablauf und Termin'], ['preread', 'Pre-Read mit Kommentaren'], ['folien', 'Präsentation: Texte der Folien'], ['polls', 'Abstimmungen und Ergebnisse'], ['ideen', 'Ideen und Inputs'], ['park', 'Parkplatz'],
+      ['team', 'Team GB27'], ['docs', 'Links und Unterlagen']];
+    if (adm) SECS.push(['named', 'Persönliche Vorbereitungen mit Namen (Teile A–F)'], ['anon', 'Anonym abgegebene Teile']);
+    if (!DR.sel) DR.sel = Object.fromEntries(SECS.map(x => [x[0], true]));
+    const on = k => DR.sel[k] && SECS.some(x => x[0] === k);
+    const lbl = (list, id) => { const x = (list || []).find(y => y.id === id); return x ? x.t : (id || ''); };
+    const sec = (id, title, ...kids) => on(id) ? el('section', { class: 'drsec' + (['preread', 'folien', 'named', 'anon'].includes(id) ? ' pb' : '') }, el('h2', { text: title }), kids) : null;
+    const para = t => String(t || '').split(/\n+/).filter(x => x.trim()).map(x => el('p', { text: x }));
+    const empty = t => el('p', { class: 'note', text: t });
+    const tbl = (head, rows) => el('table', { class: 'grid drt' }, el('thead', {}, el('tr', {}, head.map(h => el('th', { text: h })))), el('tbody', {}, rows.map(r => el('tr', {}, r.map(c => el('td', {}, c == null ? '' : c))))));
+    const F = folien();
+
+    // Persönliche Antworten je Teil; Schlüssel wie in der Datenbank (E = frühere Retrospektive, F = Runbooks, G = Ausblick GB27)
+    const SH = { A: 'A', B: 'B', C: 'C', D: 'D', E: 'C', F: 'E', G: 'F' };
+    const retro = e => el('li', {}, el('b', { text: [lbl(C.kategorien, e.kat), lbl(C.bereiche, e.bereich), e.phase && e.phase !== 'X' ? lbl(C.phasen, e.phase) : '', e.zeit].filter(Boolean).join(' · ') + (e.kat || e.bereich || e.zeit ? ': ' : '') }), e.text);
+    function answer(part, d) {
+      const out = [];
+      if (part === 'A') out.push(el('p', {}, el('b', { text: 'Funktion(en): ' }), (d.funktionen || []).map(x => lbl(C.funktionen, x)).join(', ') || '–', el('b', { text: ' · Teilnahme 18.12.: ' }), lbl(C.a.teilnahme, d.teilnahme) || '–'));
+      else if (part === 'B') { const rows = (C.felder || []).filter(x => d.felder && d.felder[x.id] && (d.felder[x.id].r != null || d.felder[x.id].k)).map(x => [x.t, d.felder[x.id].r ? String(d.felder[x.id].r) : 'k. A.', d.felder[x.id].k || '']);
+        if (rows.length) out.push(tbl(['Themenfeld', 'Note', 'Kommentar'], rows)); }
+      else if (part === 'C' || part === 'E') { const list = [...(d.marken || []).map(m => ({ kat: '', bereich: '', phase: m.phase, zeit: m.zeit, text: (m.farbe === 'g' ? '＋ ' : m.farbe === 'r' ? '− ' : '') + (m.text || '') })), ...(d.eintraege || [])].filter(e => (e.text || '').trim());
+        if (list.length) out.push(el('ul', {}, list.map(retro))); }
+      else if (part === 'D') (C.fragen || []).forEach(b => { const a = d.antw && d.antw[b.id]; if (!a) return; const qs = b.q.filter(q => (a[q.id] || '').trim()); if (!qs.length) return;
+        out.push(el('h5', { text: b.t }), qs.map(q => [el('p', { class: 'drq', text: q.t }), para(a[q.id])])); });
+      else if (part === 'F') {
+        if (d.nutzung) out.push(el('p', {}, el('b', { text: C.rb.nutzung_frage + ' ' }), lbl(C.rb.nutzung, d.nutzung)));
+        if ((d.warum || []).length || d.warum_text) out.push(el('p', {}, el('b', { text: C.rb.warum_frage + ' ' }), [...(d.warum || []).map(x => lbl(C.rb.warum, x)), d.warum_text].filter(Boolean).join('; ')));
+        if (d.fehlte) out.push(el('p', {}, el('b', { text: C.rb.fehlte_frage + ' ' }), d.fehlte));
+        const rows = (C.runbooks || []).filter(x => d.rb && d.rb[x.id] && Object.keys(d.rb[x.id]).length).map(x => { const r = d.rb[x.id]; return [x.t, r.g || '', r.t ? String(r.t) : '', r.s || '']; });
+        if (rows.length) out.push(tbl(['Runbook', 'genutzt', 'tauglich (1–5)', 'Anpassung'], rows)); }
+      else if (part === 'G') (C.g || []).forEach(q => { if ((d[q.id] || '').trim()) out.push(el('p', { class: 'drq', text: q.t }), para(d[q.id])); });
+      return out;
+    }
+    const byPart = (items, withName) => ['A', 'B', 'C', 'E', 'D', 'F', 'G'].map(p => { const list = items.filter(x => x.part === p).map(x => ({ x, body: answer(p, x.data || {}) })).filter(y => y.body.length); if (!list.length) return null;
+      return [el('h3', { text: 'Teil ' + SH[p] + ' – ' + (p === 'E' ? 'Retrospektive (frühere Fassung)' : C.teile[p].t) }), list.map(y => el('div', { class: 'drans' }, el('h4', { text: withName ? y.x.name + (y.x.funktion ? ' · ' + y.x.funktion : '') : 'Anonym' + (y.x.funktion ? ' · ' + y.x.funktion : '') }), y.body))]; });
+
+    const page = el('div', { class: 'druck' },
+      el('div', { class: 'drcover' }, el('img', { src: './img/logo-gbts.png', alt: '' }), el('div', {}, el('h1', { text: 'Debriefing GB26 – Gesamtdokument' }),
+        el('p', { text: 'Stand ' + new Date().toLocaleString('de-CH', { timeZone: 'Europe/Zurich', dateStyle: 'long', timeStyle: 'short' }) + ' · gb26debrief.wicki.aero' }),
+        on('named') || on('anon') ? el('p', { class: 'drwarn', text: 'Enthält persönliche Vorbereitungen einzelner Teammitglieder. Nicht zur Weitergabe ohne deren Einverständnis.' }) : null), el('img', { src: './img/logo-gb26.png', alt: '' })),
+      sec('ablauf', 'Ablauf und Termin', C.texte.termin ? el('div', {}, mdBlocks(C.texte.termin)) : null, tbl(['Zeit', 'Thema'], (C.ablauf || []).map(a => [a.z, a.t]))),
+      sec('preread', 'Pre-Read und Traktandenliste', W.sections.length ? W.sections.map(x => { const ns = (W.notes || []).filter(n => n.sid === x.id); return el('div', { class: 'drwk' }, el('h3', { text: x.title }),
+        x.rev > 1 ? el('p', { class: 'note', text: `Fassung ${x.rev} · zuletzt ${x.by || ''} ${x.at ? dtm(x.at) : ''}` }) : null, el('div', { class: 'wkbody' }, mdBlocks(x.body)),
+        ns.map(n => el('div', { class: 'wknote' }, el('div', { class: 'small muted', text: 'Kommentar · ' + n.by + ' · ' + dtm(n.at) }), el('div', { style: 'white-space:pre-wrap', text: n.text })))); }) : empty('Kein Pre-Read vorhanden.')),
+      sec('folien', 'Präsentation: Texte der Folien', F.map((f, i) => el('div', { class: 'drfol' }, el('h3', { text: `${i + 1}. ${folTitle(f, W, L) || '(ohne Titel)'}` }),
+        el('p', { class: 'note', text: [(f.z || '') + (f.e && f.e !== f.z ? '–' + f.e : ''), f.g, f.k === 'wiki' ? 'zeigt den Pre-Read-Abschnitt' : f.k === 'poll' ? 'Abstimmung' : f.k === 'zeit' ? 'Zeitstrahl mit Karte' : f.k === 'park' ? 'Parkplatz' : f.k === 'ideen' ? 'gesammelte Ideen' : f.k === 'extern' ? 'Beitrag auf externer Website' : ''].filter(Boolean).join(' · ') }),
+        f.b ? el('div', { class: 'wkbody' }, mdBlocks(f.b)) : null, f.url ? el('p', { class: 'small', text: (f.urlt || 'Link') + ': ' + f.url }) : null))),
+      sec('polls', 'Abstimmungen und Ergebnisse', L.polls.length ? L.polls.map(p => { const o = p.opts.slice().sort((a, b) => (p.sums[b.id] || 0) - (p.sums[a.id] || 0)); return [el('h3', { text: p.title }),
+        el('p', { class: 'note', text: `${(POLL_ST[p.state] || [p.state])[0]} · ${p.points} Punkte je Person · ${p.voters} von ${L.team} haben abgestimmt` }), tbl(['Rang', 'Antwort', 'Punkte'], o.map((x, i) => [String(i + 1), x.t, String(p.sums[x.id] || 0)]))]; }) : empty('Keine Abstimmungen.')),
+      sec('ideen', 'Ideen und Inputs zu den Folien', L.ideas.length ? (() => { const g = []; L.ideas.forEach(x => { let y = g.find(z => z.sid === x.sid); if (!y) g.push(y = { sid: x.sid, st: x.st, list: [] }); y.list.push(x); });
+        return g.map(y => [el('h3', { text: y.st || 'Ohne Folie' }), el('ul', {}, y.list.map(x => el('li', {}, x.text, el('span', { class: 'small muted', text: ' · ' + x.by }))))]); })() : empty('Noch keine Ideen gesammelt.')),
+      sec('park', 'Parkplatz', L.park.length ? el('ul', {}, L.park.map(x => el('li', {}, x.done ? el('s', { text: x.text }) : x.text, el('span', { class: 'small muted', text: ' · ' + x.by + (x.done ? ' · erledigt' : '') })))) : empty('Der Parkplatz ist leer.')),
+      sec('team', 'Team GB27', T.people.length ? [...new Set(T.people.map(x => x.team))].map(t => [el('h3', { text: t }), tbl(['Name', 'Funktion 2027', 'Dabei', '09.–18.09.', 'Training'],
+        T.people.filter(x => x.team === t).map(x => { const e = x.entry, v = (k) => e ? ((T27[k].find(y => y[0] === e[k]) || [])[1] || '–') : ''; return [x.name, (e && e.funktion) || x.funktion, e ? v('dabei') : 'noch nicht eingetragen', v('woche'), v('training')]; }))]) : empty('Keine Einträge.')),
+      sec('docs', 'Links und Unterlagen', docs.length ? el('ul', {}, docs.map(d => el('li', {}, el('b', { text: d.title || d.t || d.name || '' }), d.url ? ' – ' + d.url : '', d.body ? el('div', { class: 'small muted', style: 'white-space:pre-wrap', text: d.body }) : null))) : empty('Keine Unterlagen hinterlegt.')),
+      sec('named', 'Persönliche Vorbereitungen mit Namen (Teile A–F)', named.length ? byPart(named, true) : empty('Keine Einträge.')),
+      sec('anon', 'Anonym abgegebene Teile', anon.length ? byPart(anon, false) : empty(S.open ? 'Anonyme Einträge sind erst nach der Frist abrufbar.' : 'Keine Einträge.')));
+
+    shell('druck',
+      el('div', { class: 'noprint' }, el('h1', { text: 'Gesamt-PDF' })),
+      el('div', { class: 'card stack noprint' },
+        el('p', { text: 'Der ganze Inhalt der Plattform auf einer Seite. «Drucken» öffnet den Druckdialog des Browsers; dort als Ziel «Als PDF speichern» wählen (A4, Hintergrundgrafiken eingeschaltet).' }),
+        el('div', { class: 'drpick' }, SECS.map(([k, t]) => el('label', {}, el('input', { type: 'checkbox', checked: DR.sel[k], onchange: e => { DR.sel[k] = e.target.checked; const y = window.scrollY; viewDruck().then(() => window.scrollTo(0, y)); } }), ' ' + t))),
+        el('p', { class: 'note', text: 'Teil G (vertraulich) ist nicht enthalten und lässt sich hier nicht zuschalten.' + (adm ? ' Die persönlichen Vorbereitungen siehst nur Du als Admin; für ein PDF an das Team beide Häkchen dazu entfernen.' : ' Die persönlichen Vorbereitungen sind dem Admin vorbehalten.') }),
+        miss.length ? el('div', { class: 'hinweis', text: 'Nicht geladen – ' + miss.join(' · ') }) : null,
+        el('div', {}, el('button', { onclick: () => { const t = document.title; document.title = 'GB26_Debriefing_Gesamtdokument_' + new Date().toISOString().slice(0, 10); window.print(); setTimeout(() => { document.title = t; }, 800); } }, 'Drucken / als PDF speichern'))),
+      page);
   }
 
   // ---------- Regie: Folien bearbeiten, während die Präsentation auf dem anderen Bildschirm läuft (Admin und Redaktion) ----------
@@ -1178,6 +1285,11 @@
               : f.k === 'poll' ? el('p', { class: 'note' }, 'Frage und Antworten bearbeitest Du unter ', el('a', { href: '#abstimmung', text: 'Abstimmungen' }), '. Geöffnet und geschlossen wird direkt in der Präsentation.')
               : ['zeit', 'park', 'ideen'].includes(f.k) ? el('p', { class: 'note', text: 'Der Inhalt dieser Folie entsteht automatisch.' })
               : [lab('Text (**fett**, - Aufzählung; «**Frage:**» und «**Vorschlag:**» am Absatzanfang werden hervorgehoben)', bta)],
+            ['zeit', 'poll'].includes(f.k) ? null : el('div', { class: 'rgf' },
+              lab('Bild rechts auf der Folie', el('select', { onchange: e => { if (e.target.value) f.film = e.target.value; else { delete f.film; delete f.filmurl; } RG.dirty = true; re(); } },
+                [['', 'Polaroid (ein Bild)'], ['bilder', 'Film im angepinnten Rahmen']].map(o => el('option', { value: o[0], selected: (f.film || '') === o[0] ? true : null }, o[1])))),
+              f.film ? lab('Video-Adresse (MP4, https://…) – leer = Bilderfilm aus den GB26-Bildern', tx(f, 'filmurl', ch, 'https://…/film.mp4')) : null,
+              f.film ? lab('Bildlegende (leer = Legende des jeweiligen Bildes)', tx(f, 'filmt', ch, '')) : null),
             el('div', { class: 'rgf' }, lab('Link auf der Folie (z. B. Website der Vortragenden)', tx(f, 'url', ch, 'https://…')), lab('Beschriftung des Link-Knopfs', tx(f, 'urlt', ch, 'Präsentation öffnen'))),
             el('div', {}, el('button', { onclick: async () => { if (await save()) re(); } }, 'Speichern'))),
           el('div', { class: 'card stack' }, el('h3', { text: 'Ideen und Inputs zu dieser Folie (' + ideas.length + ')' }),
@@ -1574,6 +1686,7 @@
     if (h === 'admin') return viewAdmin();
     if (h === 'texte') return viewTexte();
     if (h === 'protokoll') return viewProtokoll();
+    if (h === 'druck') return viewDruck();
     return viewStart();
   }
   async function boot() {
