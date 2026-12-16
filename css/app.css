@@ -340,3 +340,7 @@ p.bfrage,p.bvor{max-width:60vw;box-sizing:border-box}
 .pdots{display:flex;gap:6px;flex-wrap:wrap} .pdots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--primary);background:#fff} .pdots i.u{background:var(--primary)}
 .beamer.pollqr .bstate{display:inline-block;vertical-align:middle;margin-right:1.5vw} .bpts{vertical-align:middle;margin:0 0 1vh;font-size:clamp(14px,1.35vw,24px)}
 .bpoll.qrbig .bcnt{margin-top:4px} .bpoll.qrbig .burl{margin-top:2px}
+/* ab 0.8.2: Bilder grösser – Begrüssungsfolie randlos, angepinnter Film breiter; Punkte pro Person in jedem Zustand */
+.bstate{display:inline-block;vertical-align:middle;margin-right:1.5vw}
+.beamer.diashow{padding:0} .beamer.diashow .btop{display:none} .beamer.diashow .bctl{padding:10px 3vw} .bdia{border-radius:0}
+.bfilm{width:clamp(260px,33vw,620px)} .bfilm.big{width:min(74vh,60vw);padding:.9vw .9vw 0} .bfilm.big figcaption{min-height:2.4em}

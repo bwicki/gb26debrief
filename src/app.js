@@ -1092,7 +1092,7 @@
             qr.append(el('div', { class: 'bqrcap', text: 'Hier abstimmen' }), qb, el('div', { class: 'burl', text: u.replace(/^https:\/\//, '') })); }
           qr.append(cnt);
           body.push(el('div', { class: 'bstate' }, poll.state === 'offen' ? 'Abstimmung offen – QR-Code scannen' : poll.state === 'zu' ? 'Ergebnis' : 'Noch nicht geöffnet'),
-            poll.state !== 'zu' ? el('div', { class: 'bpts' }, el('b', { text: String(poll.points) }), el('span', {}, ' Punkte pro Person', el('small', { text: 'frei verteilen – auch mehrere auf dieselbe Antwort' }))) : null,
+            el('div', { class: 'bpts' }, el('b', { text: String(poll.points) }), el('span', {}, ' Punkte pro Person', el('small', { text: poll.state === 'zu' ? 'so viele konnte jede Person verteilen' : 'frei verteilen – auch mehrere auf dieselbe Antwort' }))),
             el('div', { class: 'bpoll' + (order.length > 6 ? ' many' : '') + (bigQr ? ' qrbig' : '') }, el('div', {}, order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
               return el('div', { class: 'brow' }, el('div', { class: 'blab', text: o.t }), el('div', { class: 'btrack' }, bar), num); })), qr));
         }
