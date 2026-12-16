@@ -328,3 +328,15 @@ p.bfrage,p.bvor{max-width:60vw;box-sizing:border-box}
   .drcover{margin-bottom:0} main.beamer{display:none}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+/* ab 0.8.1: Begrüssungsfolie nur mit Bildern */
+.beamer.diashow .bstage{overflow:hidden;height:100%;padding-right:0;display:flex;flex-direction:column}
+.bdia{flex:1;width:100%;min-height:0;border:0;border-radius:10px;background:#111}
+.bdiafilm{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.bfilm.big{float:none;margin:0;width:min(62vh,46vw);padding:1vw 1vw 0} .bfilm.big figcaption{font-size:clamp(14px,1.5vw,26px);min-height:3em}
+.bpts{display:inline-flex;align-items:center;gap:.5em;background:var(--sel);border:2px solid var(--primary);border-radius:12px;padding:.25em .8em;margin:.5vh 0 1.4vh;font-size:clamp(16px,1.7vw,28px);font-weight:600}
+.bpts b{font-size:2em;line-height:1;color:var(--primary)} .bpts small{display:block;font-size:.6em;font-weight:400;color:var(--muted)}
+.pbar{position:sticky;top:0;z-index:3;background:var(--sel);border:2px solid var(--primary);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.pbar.done{background:var(--ok-bg);border-color:var(--ok-fg)} .pbig{font-size:19px} .pbig b{font-size:26px;color:var(--primary)} .pbar.done .pbig b{color:var(--ok-fg)}
+.pdots{display:flex;gap:6px;flex-wrap:wrap} .pdots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--primary);background:#fff} .pdots i.u{background:var(--primary)}
+.beamer.pollqr .bstate{display:inline-block;vertical-align:middle;margin-right:1.5vw} .bpts{vertical-align:middle;margin:0 0 1vh;font-size:clamp(14px,1.35vw,24px)}
+.bpoll.qrbig .bcnt{margin-top:4px} .bpoll.qrbig .burl{margin-top:2px}

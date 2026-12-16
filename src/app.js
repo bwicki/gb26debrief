@@ -895,17 +895,18 @@
         el('div', {}, el('button', { class: 'sec', onclick: async () => { try { await API.live.idea(code, pid, idd.text); idd.text = ''; idIn.value = ''; idea.open = false; stat2.textContent = '✓ Idee gespeichert – sie steht bei der Folie auf dem Beamer.'; } catch (e) { stat2.textContent = e.message; } } }, 'Senden'))));
       if (!poll) return box.replaceChildren(el('div', { class: 'card stack' }, el('h1', { text: 'Hallo ' + me().name.split(' ')[0] }),
         el('p', { text: 'Im Moment ist keine Frage offen. Die nächste erscheint hier von selbst – lass die Seite einfach offen.' }), who), idea, park, stat2);
-      const rest = el('b', {});
+      const rest = el('b', {}), dots = el('span', { class: 'pdots' }), bar = el('div', { class: 'pbar' });
       const rows = poll.opts.map(o => {
         const n = el('span', { class: 'cnt' }), row = el('div', { class: 'opt' });
-        const upd = () => { n.textContent = d[o.id] || 0; row.classList.toggle('on', !!d[o.id]); rest.textContent = poll.points - used(); };
+        const upd = () => { n.textContent = d[o.id] || 0; row.classList.toggle('on', !!d[o.id]); const u = used(), left = poll.points - u; rest.textContent = left; bar.classList.toggle('done', left === 0);
+          dots.replaceChildren(...Array.from({ length: poll.points }, (_, i) => el('i', { class: i < u ? 'u' : '' }))); };
         const chg = k => { const v = (d[o.id] || 0) + k; if (v < 0 || (k > 0 && used() >= poll.points)) return; if (v) d[o.id] = v; else delete d[o.id]; rows.forEach(r => r.upd()); send(); };
         row.append(el('button', { class: 'sec pm', 'aria-label': 'Punkt wegnehmen', onclick: () => chg(-1) }, '−'), n,
           el('button', { class: 'pm', 'aria-label': 'Punkt geben', onclick: () => chg(1) }, '+'), el('span', { class: 'ot', text: o.t, onclick: () => chg(1) }));
         return { row, upd };
       });
       box.replaceChildren(el('div', { class: 'card stack' }, el('h1', { text: poll.title }),
-        el('p', {}, 'Verteile ', String(poll.points), ' Punkte (auch mehrere auf dieselbe Antwort). Noch frei: ', rest),
+        (bar.append(el('div', { class: 'pbig' }, 'Du hast ', el('b', { text: String(poll.points) }), ' Punkte · noch frei: ', rest), poll.points <= 12 ? dots : '', el('div', { class: 'small', text: 'Frei verteilen – auch mehrere Punkte auf dieselbe Antwort. Mit + und − ändern, gespeichert wird von selbst.' })), bar),
         rows.map(r => r.row), stat, who), idea, park, stat2);
       rows.forEach(r => r.upd());
     }
@@ -944,7 +945,7 @@
     shell('abstimmung', titleRow({ title: 'Live-Abstimmung', cls: 'start short' }),
       el('div', { class: 'card stack pol-next' },
         el('p', { text: 'Am Debriefing: «Präsentation öffnen» führt mit Folien durch den Ablauf (Pfeiltasten); die Abstimmungen sind Folien darin, rechts stehen immer QR-Code und Parkplatz. Das Team scannt den QR-Code, wählt einmal den Namen und verteilt Punkte; die Balken wachsen live. Es ist immer nur eine Frage offen.' }),
-        el('div', { class: 'row' }, el('a', { class: 'btn', href: '#beamer' }, 'Präsentation öffnen'),
+        el('div', { class: 'row' }, el('a', { class: 'btn', href: '#beamer', onclick: openBeam }, 'Präsentation in eigenem Fenster öffnen ↗'),
           el('button', { class: 'sec', onclick: () => { navigator.clipboard && navigator.clipboard.writeText(liveUrl(L.code)); msg('Link kopiert.'); } }, 'Link für Handys kopieren'),
           el('button', { class: 'ghost', onclick: act(() => API.admin.liveCode()) }, 'neuer Code (alter QR-Code wird ungültig)')),
         el('p', { class: 'note', text: 'Gespeichert wird je Person eine Stimmabgabe pro Frage, damit niemand doppelt zählt. Angezeigt werden nur Summen – auch hier im Admin.' })),
@@ -962,11 +963,13 @@
   // Die aktuelle Folie liegt auf dem Server (beam): So folgen zweite Bildschirme, die Regie kann springen, und Handys wissen, wozu eine Idee gehört.
   let BEAM = { key: null };
   const CID = Math.random().toString(36).slice(2, 10);
+  // eigenes Fenster (kein Tab): lässt sich auf den Beamer ziehen und in Teams einzeln freigeben; gesperrte Pop-ups → normaler Link
+  const openBeam = e => { const w = window.open(location.pathname + '#beamer', 'gb26beamer', 'popup=yes,width=1280,height=760,left=60,top=40'); if (w) { e.preventDefault(); w.focus(); } };
   const folien = () => (C.folien || []).filter(x => !x.aus);
   const sidOf = (f, i) => f.sid || ((f.k === 'wiki' || f.k === 'poll') ? f.k + ':' + f.id : 'f' + i);
   const folTitle = (f, W, L) => f.t || (f.k === 'wiki' && W ? ((W.sections || []).find(x => x.id === f.id) || {}).title : '') || (f.k === 'poll' && L ? ((L.polls || []).find(x => x.id === f.id) || {}).title : '') || '';
   async function reloadTexts() { const t = await API.texts(); C = merge(DEF, t && t.content); TM = (t && t.meta) || TM; }
-  const FOL_KINDS = [['text', 'Text'], ['ablauf', 'Eröffnung: Text und Ablauftabelle'], ['zeit', 'Zeitstrahl mit Karte'], ['extern', 'Beitrag auf externer Website (Link)'], ['ideen', 'Gesammelte Ideen und Inputs'], ['park', 'Parkplatz']];
+  const FOL_KINDS = [['text', 'Text'], ['ablauf', 'Eröffnung: Text und Ablauftabelle'], ['zeit', 'Zeitstrahl mit Karte'], ['extern', 'Beitrag auf externer Website (Link)'], ['diashow', 'Nur Bilder: Diashow (diashow.wicki.aero) oder Bilderfilm'], ['ideen', 'Gesammelte Ideen und Inputs'], ['park', 'Parkplatz']];
   async function viewBeamer() {
     if (!S.me.editor) return viewStart();
     liveStop();
@@ -999,9 +1002,9 @@
       return el('figure', { class: 'bpol', style: 'transform:rotate(' + (idx % 2 ? -3.5 : 3) + 'deg)' }, img, el('figcaption', { text: im.cap || '' }));
     }
     // «Film» im Stil eines angepinnten Fotos: Bilderfilm aus den GB26-Bildern (Überblendung, langsame Kamerafahrt) oder ein Video (MP4-Adresse)
-    function bfilm(f) {
+    function bfilm(f, cls) {
       const scr = el('div', { class: 'bfscr' }), cap = el('figcaption', { text: f.filmt || '' });
-      const fig = el('figure', { class: 'bfilm' }, el('span', { class: 'bpin' }), scr, cap);
+      const fig = el('figure', { class: 'bfilm' + (cls ? ' ' + cls : '') }, el('span', { class: 'bpin' }), scr, cap);
       if (f.filmurl) {
         const v = el('video', { src: f.filmurl, playsinline: true }); v.muted = true; v.loop = true; v.autoplay = true;
         v.addEventListener('error', () => { scr.replaceChildren(el('div', { class: 'bfmiss', text: 'Das Video lässt sich nicht laden – Adresse in der Regie prüfen.' })); });
@@ -1088,12 +1091,19 @@
             qrImg(u, 12).then(i => qb.replaceChildren(i)).catch(() => {});
             qr.append(el('div', { class: 'bqrcap', text: 'Hier abstimmen' }), qb, el('div', { class: 'burl', text: u.replace(/^https:\/\//, '') })); }
           qr.append(cnt);
-          body.push(el('div', { class: 'bstate' }, poll.state === 'offen' ? 'Abstimmung offen – QR-Code scannen, ' + poll.points + ' Punkte verteilen' : poll.state === 'zu' ? 'Ergebnis' : 'Noch nicht geöffnet'),
+          body.push(el('div', { class: 'bstate' }, poll.state === 'offen' ? 'Abstimmung offen – QR-Code scannen' : poll.state === 'zu' ? 'Ergebnis' : 'Noch nicht geöffnet'),
+            poll.state !== 'zu' ? el('div', { class: 'bpts' }, el('b', { text: String(poll.points) }), el('span', {}, ' Punkte pro Person', el('small', { text: 'frei verteilen – auch mehrere auf dieselbe Antwort' }))) : null,
             el('div', { class: 'bpoll' + (order.length > 6 ? ' many' : '') + (bigQr ? ' qrbig' : '') }, el('div', {}, order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
               return el('div', { class: 'brow' }, el('div', { class: 'blab', text: o.t }), el('div', { class: 'btrack' }, bar), num); })), qr));
         }
       } else if (f.k === 'wiki') {
         body.push(el('div', { class: 'bbody' }, mark(sec ? mdBlocks(sec.body) : [el('p', { text: 'Abschnitt nicht gefunden – ist das Pre-Read erreichbar?' })])));
+      } else if (f.k === 'diashow') {
+        pol = false;
+        const m = String(f.url || '').match(/diashow\.wicki\.aero\/(?:s\/|share\.html#)([A-Za-z0-9_-]{4,80})/);
+        if (m) body.push(el('iframe', { class: 'bdia', src: 'https://diashow.wicki.aero/share.html#' + m[1], title: 'Diashow', allow: 'fullscreen; autoplay', allowfullscreen: true }));
+        else body.push(el('div', { class: 'bdiafilm' }, bfilm(f, 'big') || el('p', { class: 'note', text: 'Noch keine Bilder vorhanden.' })),
+          f.url ? el('p', { class: 'note', text: 'Der Link ist kein Teilen-Link von diashow.wicki.aero (erwartet: https://diashow.wicki.aero/s/…). Bis dahin läuft der Bilderfilm.' }) : null);
       } else if (f.k === 'zeit') {
         pol = false;
         const mapBox = el('div', { class: 'bmap' }), listBox = el('div', { class: 'bzlist' });
@@ -1110,13 +1120,15 @@
         body.push(el('div', { class: 'bbody' }, mark(mdBlocks(f.b || ''))));
         if (f.k === 'ablauf') body.push(el('table', { class: 'grid bablauf' }, el('tbody', {}, (C.ablauf || []).map(a => el('tr', {}, el('td', { class: 'mono', text: a.z }), el('td', { text: a.t }))))));
       }
-      if (f.url) body.push(el('p', {}, el('a', { class: 'btn blink', href: f.url, target: '_blank', rel: 'noopener' }, (f.urlt || 'Öffnen') + ' ↗'), el('span', { class: 'note', text: '  öffnet in einem neuen Tab; zurück mit Tab schliessen' })));
+      if (f.k === 'diashow') { /* kein Link-Knopf */ }
+      else if (f.url) body.push(el('p', {}, el('a', { class: 'btn blink', href: f.url, target: '_blank', rel: 'noopener' }, (f.urlt || 'Öffnen') + ' ↗'), el('span', { class: 'note', text: '  öffnet in einem neuen Tab; zurück mit Tab schliessen' })));
       else if (f.k === 'extern') body.push(el('p', { class: 'note', text: 'Noch kein Link hinterlegt – in der Regie bei dieser Folie eintragen. Der Beitrag läuft im Browser der Vortragenden.' }));
-      mainEl.classList.toggle('pollqr', bigQr);
+      mainEl.classList.toggle('pollqr', bigQr); mainEl.classList.toggle('diashow', f.k === 'diashow');
       const film = pol && (f.film === 'bilder' || f.filmurl) ? bfilm(f) : null;
-      stage.replaceChildren(...[film || (pol ? bpol() : null), el('h1', { text: folTitle(f, W, L) }), ...body].filter(Boolean));
+      stage.replaceChildren(...[film || (pol ? bpol() : null), f.k === 'diashow' ? null : el('h1', { text: folTitle(f, W, L) }), ...body].filter(Boolean));
       ctl.replaceChildren(...[
         el('a', { class: 'btn sec', href: '#regie' }, '‹ Regie'),
+        el('button', { class: 'sec', title: 'Vollbild ein/aus (auch F11)', onclick: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } }, '⛶ Vollbild'),
         el('button', { class: 'sec', disabled: idx <= 0, onclick: () => go(-1) }, '‹ zurück'),
         poll ? (poll.state === 'offen' ? el('button', { onclick: act(() => API.admin.patchPoll(poll.id, { state: 'zu' })) }, 'Schliessen und Ergebnis zeigen')
           : el('button', { onclick: act(() => API.admin.patchPoll(poll.id, { state: 'offen' })) }, poll.state === 'zu' ? 'Nochmals öffnen' : 'Abstimmung öffnen')) : null,
@@ -1260,7 +1272,7 @@
     shell('regie', titleRow({ title: 'Regie', cls: 'start short' }),
       el('div', { class: 'card stack pol-next' },
         el('p', { text: 'Präsentation auf dem einen Bildschirm, Regie auf dem anderen: Hier Folien anpassen und speichern – die laufende Präsentation übernimmt Texte, Zeiten und Reihenfolge innert 2 Sekunden. «Zeigen» springt auf dem Beamer zu einer Folie.' }),
-        el('div', { class: 'row' }, el('a', { class: 'btn', href: '#beamer', target: '_blank', rel: 'noopener' }, 'Präsentation in neuem Fenster öffnen ↗'),
+        el('div', { class: 'row' }, el('a', { class: 'btn', href: '#beamer', onclick: openBeam }, 'Präsentation in eigenem Fenster öffnen ↗'),
           el('a', { class: 'btn sec', href: '#abstimmung' }, 'Abstimmungen'), el('a', { class: 'btn sec', href: '#preread' }, 'Pre-Read'),
           el('button', { onclick: async () => { if (await save()) re(); } }, 'Speichern'), el('span', { id: 'rg-st', class: 'note', text: RG.dirty ? 'Ungespeicherte Änderungen' : 'Alles gespeichert' }),
           el('button', { class: 'ghost', onclick: () => { RG.d = clone(DEF.folien); RG.dirty = true; re(); } }, 'Vorschlag wiederherstellen'))),
@@ -1284,8 +1296,9 @@
                 el('div', {}, el('button', { class: 'sec', onclick: act(async () => { await API.wiki.save(sec.id, sec.rev, sec.title, wd.body); msg('Abschnitt gespeichert.'); }) }, 'Abschnitt speichern'))]
               : f.k === 'poll' ? el('p', { class: 'note' }, 'Frage und Antworten bearbeitest Du unter ', el('a', { href: '#abstimmung', text: 'Abstimmungen' }), '. Geöffnet und geschlossen wird direkt in der Präsentation.')
               : ['zeit', 'park', 'ideen'].includes(f.k) ? el('p', { class: 'note', text: 'Der Inhalt dieser Folie entsteht automatisch.' })
+              : f.k === 'diashow' ? el('p', { class: 'note', text: 'Zeigt nur Bilder, ohne Titel und Text. Mit dem Teilen-Link einer Diashow aus diashow.wicki.aero (https://diashow.wicki.aero/s/…) im Feld «Link» läuft diese Diashow; das Passwort gibst Du einmal im Präsentationsfenster ein. Ohne Link läuft der Bilderfilm aus den GB26-Bildern der App. Solange die Diashow angeklickt ist, gehören die Pfeiltasten ihr – weiter mit dem Knopf «weiter ›».' })
               : [lab('Text (**fett**, - Aufzählung; «**Frage:**» und «**Vorschlag:**» am Absatzanfang werden hervorgehoben)', bta)],
-            ['zeit', 'poll'].includes(f.k) ? null : el('div', { class: 'rgf' },
+            ['zeit', 'poll', 'diashow'].includes(f.k) ? null : el('div', { class: 'rgf' },
               lab('Bild rechts auf der Folie', el('select', { onchange: e => { if (e.target.value) f.film = e.target.value; else { delete f.film; delete f.filmurl; } RG.dirty = true; re(); } },
                 [['', 'Polaroid (ein Bild)'], ['bilder', 'Film im angepinnten Rahmen']].map(o => el('option', { value: o[0], selected: (f.film || '') === o[0] ? true : null }, o[1])))),
               f.film ? lab('Video-Adresse (MP4, https://…) – leer = Bilderfilm aus den GB26-Bildern', tx(f, 'filmurl', ch, 'https://…/film.mp4')) : null,

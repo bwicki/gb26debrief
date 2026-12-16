@@ -202,10 +202,11 @@ window.GB26_DEFAULT = {
   },
 
   /* Folien der Präsentation am Debriefing (#beamer), bearbeitbar in der Regie (#regie) und unter «Texte».
-     k: ablauf | zeit | text | extern (Beitrag auf fremder Website, url) | wiki (Abschnitt des Pre-Reads, id) | poll (Frage, id) | ideen | park.
+     k: ablauf | zeit | text | diashow (nur Bilder: Teilen-Link von diashow.wicki.aero in url, sonst Bilderfilm) | extern (Beitrag auf fremder Website, url) | wiki (Abschnitt des Pre-Reads, id) | poll (Frage, id) | ideen | park.
      film: 'bilder' = Film im angepinnten Rahmen statt Polaroid (filmurl = MP4-Adresse, filmt = Legende); z/e = Soll-Beginn und Soll-Ende für die Zeitanzeige; sid = feste Kennung (daran hängen die Ideen); url/urlt = Link-Knopf auf der Folie.
      Aufbau der Themenfolien: Erkenntnis (verdichtet aus den Vorbereitungen) – Frage – Vorschlag für die Massnahme. */
   folien: [
+    { sid: 'willkommen', z: '14:30', e: '15:00', k: 'diashow', g: 'Eintreffen', t: 'Willkommen zum Debriefing GB26', url: '' },
     { sid: 'start', film: 'bilder', z: '15:00', e: '15:05', k: 'ablauf', t: 'Debriefing GB26', b: '**Ziel heute:** die Erkenntnisse aus Euren Vorbereitungen verdichtet anschauen und daraus Massnahmen und Konsequenzen für GB27 ableiten.\n\n- Jede Themenfolie: Erkenntnis – Frage – Vorschlag. Wir diskutieren den Vorschlag, nicht die Vergangenheit.\n- **Ideen** zu einer Folie und **Parkplatz** für alles, was heute keinen Platz hat: unten rechts, auch vom Handy (QR-Code).\n- Am Schluss stimmen wir über die Massnahmen ab.' },
     { sid: 'bild', z: '15:05', e: '15:10', k: 'text', g: 'Aus den Vorbereitungen', t: 'Gesamtbild: Stark in Meteo und Strategie, Lücke bei Operations', b: '16 von 19 haben ausgefüllt, 117 Bewertungen von 1 bis 5.\n\n- **Am besten:** Meteorologie 4.85 · Strategie und Entscheidfindung 4.71 · Konkurrenz und Race Center 4.67 · Trajektorien und Modellierung 4.62\n- **Im Mittelfeld:** Betrieb Command Center 4.30 · Kommunikation und Lagebild 4.20 · Sicherheit und Terrain 4.14\n- **Am tiefsten:** Vorbereitung, Training und Team 4.00 · Operations (Ballast, Ressourcen) 3.57\n\n**Erkenntnis:** Was wir geplant und geübt haben, hat getragen. Schwach war, was ungetestet oder nur einfach besetzt an den Start ging.' },
     { sid: 'zeit', z: '15:10', e: '15:20', k: 'zeit', t: 'Zeitstrahl der Fahrt' },
