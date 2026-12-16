@@ -282,3 +282,9 @@ a.blink{font-size:clamp(15px,1.5vw,24px);padding:.6em 1.1em}
 .rgf{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px} .rgl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)} .rgl input,.rgl select,.rgl textarea{width:100%}
 .rgl{text-align:left} .rgl span{text-align:left}
 .bbody{font-size:clamp(15px,1.6vw,28px)}
+/* ab 0.7.2: QR-Code bleibt auf jeder Folie unten rechts stehen */
+.bqrfix{position:absolute;right:3vw;bottom:62px;z-index:6;background:#fff;border:1px solid var(--border);border-radius:10px;padding:6px 6px 2px;box-shadow:0 2px 8px rgba(0,0,0,.14);display:flex;flex-direction:column;align-items:center;gap:1px;min-height:0;color:var(--text);font-size:clamp(10px,.85vw,14px);font-weight:600;width:clamp(96px,9.5vw,170px)}
+.bqrfix img.qr{width:100%;height:auto;image-rendering:pixelated;display:block}
+.bdock{right:calc(3vw + clamp(96px,9.5vw,170px) + 12px)} .bpoll{grid-template-columns:1fr minmax(120px,14vw)} .bpollqr{align-self:end;padding-bottom:1vh}
+.bctl .note{max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bpoll.many .brow{font-size:clamp(12px,1.2vw,20px);margin-bottom:.7vh;grid-template-columns:minmax(220px,46%) 1fr 2.6em} .bpoll.many .btrack{height:1.5em} .bpoll.many .blab{line-height:1.2}

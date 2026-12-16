@@ -1,6 +1,6 @@
 # Debriefing GB26 — gb26debrief.wicki.aero
 
-**App 0.7.1 · README Dok. 261216-01**
+**App 0.7.2 · README Dok. 261216-02**
 
 **Umstellung 0.3.0 (01.12.2026, Rückmeldungen des Command Centers):** Teil B mit getrennten Themenfeldern
 «Lufträume & Freigaben» / «Operations» und «Sicherheit & Terrain» / «Konkurrenz & Race Center», ohne Landephase;
@@ -240,3 +240,5 @@ Inhalt, Reihenfolge, ausblenden, neue Folien). Gespeichert wird wie bei den übr
 - Ideen und Inputs je Folie: Tabelle `ideas` (`sid`, Titel, Text, von); Eingabe am Beamer oder vom Handy (zur gerade gezeigten
   Folie). Folienart `ideen` zeigt alle gesammelt.
 - Der Folienvorschlag in `src/content.js` folgt dem Muster Erkenntnis – Frage – Vorschlag je Thema.
+
+Seit 0.7.2 steht der QR-Code auf jeder Folie fest unten rechts (Antippen zeigt ihn gross); Parkplatz und Ideen stehen links daneben.

@@ -974,7 +974,9 @@
     const clamp = n => Math.min(F.length - 1, Math.max(0, n | 0));
     let idx = clamp(LS.get('gb26.beam.i', 0));
     const top = el('div', { class: 'btop' }), stage = el('div', { class: 'bstage' }), ctl = el('div', { class: 'bctl' }), dock = el('div', { class: 'bdock' }), drawer = el('aside', { class: 'bdrawer', hidden: true });
-    app.replaceChildren(el('main', { class: 'beamer' }, top, el('div', { class: 'bmain' }, stage), ctl, dock, drawer));
+    const qrFix = el('button', { class: 'bqrfix', title: 'QR-Code gross anzeigen', onclick: () => openPanel('qr') });   // bleibt auf jeder Folie unten rechts stehen
+    let qrCode = null;
+    app.replaceChildren(el('main', { class: 'beamer' }, top, el('div', { class: 'bmain' }, stage), ctl, dock, qrFix, drawer));
     let L = null, W = null, key = '', refs = {}, cv, seenAt = 0, panel = null, dkey = '', cnt = null;
     const cur = () => F[idx], curSid = () => sidOf(cur(), idx);
     const push = () => API.admin.setBeam({ i: idx, sid: curSid(), t: folTitle(cur(), W, L), by: CID }).then(r => { seenAt = r.beam.at; }).catch(() => {});
@@ -1028,8 +1030,7 @@
       const pc = L.park.filter(x => !x.done).length, ic = ideasOf(curSid()).length;
       dock.replaceChildren(
         el('button', { class: 'bico' + (panel === 'park' ? ' on' : ''), title: 'Parkplatz (Taste P)', onclick: () => openPanel('park') }, el('span', { class: 'psign', text: 'P' }), 'Parkplatz', pc ? el('span', { class: 'bn', text: String(pc) }) : null),
-        el('button', { class: 'bico' + (panel === 'ideen' ? ' on' : ''), title: 'Ideen und Inputs zu dieser Folie (Taste I)', onclick: () => openPanel('ideen') }, el('span', { class: 'isign', text: '✎' }), 'Ideen', ic ? el('span', { class: 'bn', text: String(ic) }) : null),
-        el('button', { class: 'bico' + (panel === 'qr' ? ' on' : ''), title: 'QR-Code für die Handys', onclick: () => openPanel('qr') }, 'QR'));
+        el('button', { class: 'bico' + (panel === 'ideen' ? ' on' : ''), title: 'Ideen und Inputs zu dieser Folie (Taste I)', onclick: () => openPanel('ideen') }, el('span', { class: 'isign', text: '✎' }), 'Ideen', ic ? el('span', { class: 'bn', text: String(ic) }) : null));
       drawer.hidden = !panel; if (!panel) return;
       const k = panel + '|' + curSid() + '|' + (panel === 'park' ? JSON.stringify(L.park) : panel === 'ideen' ? JSON.stringify(ideasOf(curSid())) : L.code);
       if (k === dkey) return; dkey = k;
@@ -1062,10 +1063,9 @@
         else {
           const order = poll.state === 'zu' ? poll.opts.slice().sort((a, b) => (poll.sums[b.id] || 0) - (poll.sums[a.id] || 0)) : poll.opts;
           const qr = el('div', { class: 'bpollqr' }); cnt = el('div', { class: 'bcnt' });
-          if (poll.state !== 'zu') qrImg(liveUrl(L.code), 8).then(i => qr.prepend(i)).catch(() => {});
           qr.append(cnt);
           body.push(el('div', { class: 'bstate' }, poll.state === 'offen' ? 'Abstimmung offen – QR-Code scannen, ' + poll.points + ' Punkte verteilen' : poll.state === 'zu' ? 'Ergebnis' : 'Noch nicht geöffnet'),
-            el('div', { class: 'bpoll' }, el('div', {}, order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
+            el('div', { class: 'bpoll' + (order.length > 6 ? ' many' : '') }, el('div', {}, order.map(o => { const bar = el('div', { class: 'bbar' }), num = el('span', { class: 'bnum' }); refs[o.id] = { bar, num };
               return el('div', { class: 'brow' }, el('div', { class: 'blab', text: o.t }), el('div', { class: 'btrack' }, bar), num); })), qr));
         }
       } else if (f.k === 'wiki') {
@@ -1095,7 +1095,7 @@
         poll ? (poll.state === 'offen' ? el('button', { onclick: act(() => API.admin.patchPoll(poll.id, { state: 'zu' })) }, 'Schliessen und Ergebnis zeigen')
           : el('button', { onclick: act(() => API.admin.patchPoll(poll.id, { state: 'offen' })) }, poll.state === 'zu' ? 'Nochmals öffnen' : 'Abstimmung öffnen')) : null,
         el('button', { disabled: idx >= F.length - 1, onclick: () => go(1) }, 'weiter ›'),
-        el('span', { class: 'note', text: idx < F.length - 1 ? 'Danach: ' + folTitle(F[idx + 1], W, L) + ' · Pfeiltasten ← →, P = Parkplatz, I = Ideen' : '' })].filter(Boolean));
+        el('span', { class: 'note', text: idx < F.length - 1 ? 'Danach: ' + folTitle(F[idx + 1], W, L) + ' · ← →, P = Parkplatz, I = Ideen' : '' })].filter(Boolean));
       clock();
     }
     async function tick() {
@@ -1106,6 +1106,7 @@
       } else if (L.cv !== cv) { cv = L.cv; const sid = curSid(); try { await reloadTexts(); } catch (e) { /* nächster Abruf */ } F = folien(); const n = F.findIndex((x, i) => sidOf(x, i) === sid); idx = clamp(n >= 0 ? n : idx); key = ''; dkey = ''; }
       if (L.beam && L.beam.by !== CID && L.beam.at > seenAt) { seenAt = L.beam.at; const n = F.findIndex((x, i) => sidOf(x, i) === L.beam.sid), m = clamp(n >= 0 ? n : L.beam.i);
         if (m !== idx) { idx = m; LS.set('gb26.beam.i', idx); key = ''; dkey = ''; } }
+      if (qrCode !== L.code) { qrCode = L.code; qrImg(liveUrl(L.code), 6).then(i => qrFix.replaceChildren(i, el('span', { text: 'Mitmachen' }))).catch(() => { qrCode = null; }); }
       draw(); drawPanel();
       const f = cur(), poll = f && f.k === 'poll' ? L.polls.find(x => x.id === f.id) : null;
       if (poll) {
