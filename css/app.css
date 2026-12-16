@@ -288,3 +288,9 @@ a.blink{font-size:clamp(15px,1.5vw,24px);padding:.6em 1.1em}
 .bdock{right:calc(3vw + clamp(96px,9.5vw,170px) + 12px)} .bpoll{grid-template-columns:1fr minmax(120px,14vw)} .bpollqr{align-self:end;padding-bottom:1vh}
 .bctl .note{max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bpoll.many .brow{font-size:clamp(12px,1.2vw,20px);margin-bottom:.7vh;grid-template-columns:minmax(220px,46%) 1fr 2.6em} .bpoll.many .btrack{height:1.5em} .bpoll.many .blab{line-height:1.2}
+/* ab 0.7.3: Kopfzeile als Raster – Logo bleibt oben rechts, die Menüpunkte brechen dazwischen auf zwei Zeilen um */
+header.top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand nav right";align-items:center}
+header.top .brand{grid-area:brand} header.top nav.main{grid-area:nav;justify-content:center} header.top .top-right{grid-area:right;justify-self:end}
+nav.main a{white-space:nowrap}
+@media (max-width:1000px){header.top{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand right" "nav nav"} header.top nav.main{justify-content:flex-start}}
+@media (max-width:1700px){.brand .sub{display:none} header.top{gap:10px 16px} nav.main a{padding:6px 9px}}
