@@ -969,7 +969,7 @@
   const sidOf = (f, i) => f.sid || ((f.k === 'wiki' || f.k === 'poll') ? f.k + ':' + f.id : 'f' + i);
   const folTitle = (f, W, L) => f.t || (f.k === 'wiki' && W ? ((W.sections || []).find(x => x.id === f.id) || {}).title : '') || (f.k === 'poll' && L ? ((L.polls || []).find(x => x.id === f.id) || {}).title : '') || '';
   async function reloadTexts() { const t = await API.texts(); C = merge(DEF, t && t.content); TM = (t && t.meta) || TM; }
-  const FOL_KINDS = [['text', 'Text'], ['ablauf', 'Eröffnung: Text und Ablauftabelle'], ['zeit', 'Zeitstrahl mit Karte'], ['extern', 'Beitrag auf externer Website (Link)'], ['diashow', 'Nur Bilder: Diashow (diashow.wicki.aero) oder Bilderfilm'], ['ideen', 'Gesammelte Ideen und Inputs'], ['park', 'Parkplatz']];
+  const FOL_KINDS = [['text', 'Text'], ['ablauf', 'Eröffnung: Text und Ablauftabelle'], ['zeit', 'Zeitstrahl mit Karte'], ['extern', 'Beitrag auf externer Website (Link)'], ['team27', 'Teamzusammenstellung GB27 (aus «Team GB27»)'], ['diashow', 'Nur Bilder: Diashow (diashow.wicki.aero) oder Bilderfilm'], ['ideen', 'Gesammelte Ideen und Inputs'], ['park', 'Parkplatz']];
   async function viewBeamer() {
     if (!S.me.editor) return viewStart();
     liveStop();
@@ -981,7 +981,7 @@
     let qrCode = null;
     const mainEl = el('main', { class: 'beamer' }, top, el('div', { class: 'bmain' }, stage), ctl, dock, qrFix, drawer);
     app.replaceChildren(mainEl);
-    let L = null, W = null, key = '', refs = {}, cv, seenAt = 0, panel = null, dkey = '', cnt = null;
+    let L = null, W = null, key = '', refs = {}, cv, seenAt = 0, panel = null, dkey = '', cnt = null, TM = null, tmAt = 0;
     const cur = () => F[idx], curSid = () => sidOf(cur(), idx);
     const push = () => API.admin.setBeam({ i: idx, sid: curSid(), t: folTitle(cur(), W, L), by: CID }).then(r => { seenAt = r.beam.at; }).catch(() => {});
     const go = d => { const n = idx + d; if (n < 0 || n >= F.length) return; idx = n; LS.set('gb26.beam.i', idx); key = ''; dkey = ''; draw(); push();
@@ -1073,7 +1073,7 @@
       const f = cur(); if (!f || !L) return;
       const sec = f.k === 'wiki' ? ((W && W.sections) || []).find(x => x.id === f.id) : null;
       const poll = f.k === 'poll' ? L.polls.find(x => x.id === f.id) : null;
-      const k = idx + '|' + JSON.stringify(f) + (poll ? poll.state + L.code + JSON.stringify(poll.opts) : '') + (sec ? sec.rev : '') + (f.k === 'park' ? JSON.stringify(L.park) : '') + (f.k === 'ideen' ? JSON.stringify(L.ideas) : '');
+      const k = idx + '|' + JSON.stringify(f) + (poll ? poll.state + L.code + JSON.stringify(poll.opts) : '') + (sec ? sec.rev : '') + (f.k === 'park' ? JSON.stringify(L.park) : '') + (f.k === 'team27' ? JSON.stringify(TM) : '') + (f.k === 'ideen' ? JSON.stringify(L.ideas) : '');
       if (k === key) return; key = k; refs = {}; cnt = null;
       if (FILM_T) { clearInterval(FILM_T); FILM_T = null; }
       let bigQr = false;
@@ -1109,6 +1109,17 @@
         const mapBox = el('div', { class: 'bmap' }), listBox = el('div', { class: 'bzlist' });
         body.push(el('div', { class: 'bzeit' }, mapBox, listBox));
         beamMap(mapBox, listBox);
+      } else if (f.k === 'team27') {
+        pol = false;
+        const ppl = TM ? TM.people : [], teams = [...new Set(ppl.map(x => x.team))];
+        const st = e => { if (!e) return ['', '–', 'noch nicht eingetragen']; const o = T27.dabei.find(y => y[0] === e.dabei) || ['', 'noch offen', '']; return [o[2], o[2] === 'g' ? '✓' : o[2] === 'y' ? '(✓)' : o[2] === 'r' ? '✗' : '?', o[1]]; };
+        const n = k => ppl.filter(x => st(x.entry)[0] === k).length;
+        if (!TM) body.push(el('p', { class: 'note', text: 'Wird geladen …' }));
+        else body.push(el('div', { class: 'bstate', text: `${n('g')} dabei · ${n('y')} mit Einschränkungen · ${ppl.length - n('g') - n('y') - n('r')} offen · ${n('r')} nein` }),
+          el('div', { class: 'bteam' }, teams.map(t => el('div', { class: 'btcol' }, el('h3', { text: t }), ppl.filter(x => x.team === t).map(x => { const z = st(x.entry);
+            return el('div', { class: 'btp ' + z[0], title: z[2] }, el('span', { class: 'btm', text: z[1] }), el('span', {}, el('b', { text: x.name }), el('small', { text: (x.entry && x.entry.funktion) || x.funktion || '' }))); })))),
+          el('p', { class: 'note', text: '✓ dabei · (✓) mit Einschränkungen · ? noch offen · ✗ nein · – noch nicht eingetragen. Eintragen: Menü «Team GB27».' }));
+        if (f.b) body.push(el('div', { class: 'bbody' }, mark(mdBlocks(f.b))));
       } else if (f.k === 'park') {
         body.push(el('div', { class: 'bbody bparkbig' }, L.park.length ? L.park.map(x => el('div', { class: 'pk' + (x.done ? ' done' : '') }, el('span', { text: x.text }), el('span', { class: 'small muted', text: ' · ' + x.by }))) : el('p', { text: 'Der Parkplatz ist leer.' })));
       } else if (f.k === 'ideen') {
@@ -1145,6 +1156,7 @@
       if (L.beam && L.beam.by !== CID && L.beam.at > seenAt) { seenAt = L.beam.at; const n = F.findIndex((x, i) => sidOf(x, i) === L.beam.sid), m = clamp(n >= 0 ? n : L.beam.i);
         if (m !== idx) { idx = m; LS.set('gb26.beam.i', idx); key = ''; dkey = ''; } }
       if (qrCode !== L.code) { qrCode = L.code; qrImg(liveUrl(L.code), 6).then(i => qrFix.replaceChildren(i, el('span', { text: 'Mitmachen' }))).catch(() => { qrCode = null; }); }
+      if ((cur() || {}).k === 'team27' && Date.now() - tmAt > 8000) { tmAt = Date.now(); API.team27().then(j => { TM = j; draw(); }).catch(() => {}); }
       draw(); drawPanel();
       const f = cur(), poll = f && f.k === 'poll' ? L.polls.find(x => x.id === f.id) : null;
       if (poll) {
@@ -1215,7 +1227,7 @@
         x.rev > 1 ? el('p', { class: 'note', text: `Fassung ${x.rev} · zuletzt ${x.by || ''} ${x.at ? dtm(x.at) : ''}` }) : null, el('div', { class: 'wkbody' }, mdBlocks(x.body)),
         ns.map(n => el('div', { class: 'wknote' }, el('div', { class: 'small muted', text: 'Kommentar · ' + n.by + ' · ' + dtm(n.at) }), el('div', { style: 'white-space:pre-wrap', text: n.text })))); }) : empty('Kein Pre-Read vorhanden.')),
       sec('folien', 'Präsentation: Texte der Folien', F.map((f, i) => el('div', { class: 'drfol' }, el('h3', { text: `${i + 1}. ${folTitle(f, W, L) || '(ohne Titel)'}` }),
-        el('p', { class: 'note', text: [(f.z || '') + (f.e && f.e !== f.z ? '–' + f.e : ''), f.g, f.k === 'wiki' ? 'zeigt den Pre-Read-Abschnitt' : f.k === 'poll' ? 'Abstimmung' : f.k === 'zeit' ? 'Zeitstrahl mit Karte' : f.k === 'park' ? 'Parkplatz' : f.k === 'ideen' ? 'gesammelte Ideen' : f.k === 'extern' ? 'Beitrag auf externer Website' : ''].filter(Boolean).join(' · ') }),
+        el('p', { class: 'note', text: [(f.z || '') + (f.e && f.e !== f.z ? '–' + f.e : ''), f.g, f.k === 'wiki' ? 'zeigt den Pre-Read-Abschnitt' : f.k === 'poll' ? 'Abstimmung' : f.k === 'zeit' ? 'Zeitstrahl mit Karte' : f.k === 'park' ? 'Parkplatz' : f.k === 'team27' ? 'Teamzusammenstellung aus «Team GB27»' : f.k === 'ideen' ? 'gesammelte Ideen' : f.k === 'extern' ? 'Beitrag auf externer Website' : ''].filter(Boolean).join(' · ') }),
         f.b ? el('div', { class: 'wkbody' }, mdBlocks(f.b)) : null, f.url ? el('p', { class: 'small', text: (f.urlt || 'Link') + ': ' + f.url }) : null))),
       sec('polls', 'Abstimmungen und Ergebnisse', L.polls.length ? L.polls.map(p => { const o = p.opts.slice().sort((a, b) => (p.sums[b.id] || 0) - (p.sums[a.id] || 0)); return [el('h3', { text: p.title }),
         el('p', { class: 'note', text: `${(POLL_ST[p.state] || [p.state])[0]} · ${p.points} Punkte je Person · ${p.voters} von ${L.team} haben abgestimmt` }), tbl(['Rang', 'Antwort', 'Punkte'], o.map((x, i) => [String(i + 1), x.t, String(p.sums[x.id] || 0)]))]; }) : empty('Keine Abstimmungen.')),
@@ -1295,7 +1307,7 @@
             f.k === 'wiki' ? [el('p', { class: 'note', text: 'Diese Folie zeigt den Pre-Read-Abschnitt «' + (sec ? sec.title : '?') + '». Änderungen hier gelten auch im Pre-Read und werden dort mit Namen vermerkt.' }), wta,
                 el('div', {}, el('button', { class: 'sec', onclick: act(async () => { await API.wiki.save(sec.id, sec.rev, sec.title, wd.body); msg('Abschnitt gespeichert.'); }) }, 'Abschnitt speichern'))]
               : f.k === 'poll' ? el('p', { class: 'note' }, 'Frage und Antworten bearbeitest Du unter ', el('a', { href: '#abstimmung', text: 'Abstimmungen' }), '. Geöffnet und geschlossen wird direkt in der Präsentation.')
-              : ['zeit', 'park', 'ideen'].includes(f.k) ? el('p', { class: 'note', text: 'Der Inhalt dieser Folie entsteht automatisch.' })
+              : ['zeit', 'park', 'ideen', 'team27'].includes(f.k) ? el('p', { class: 'note', text: 'Der Inhalt dieser Folie entsteht automatisch.' })
               : f.k === 'diashow' ? el('p', { class: 'note', text: 'Zeigt nur Bilder, ohne Titel und Text. Mit dem Teilen-Link einer Diashow aus diashow.wicki.aero (https://diashow.wicki.aero/s/…) im Feld «Link» läuft diese Diashow; das Passwort gibst Du einmal im Präsentationsfenster ein. Ohne Link läuft der Bilderfilm aus den GB26-Bildern der App. Solange die Diashow angeklickt ist, gehören die Pfeiltasten ihr – weiter mit dem Knopf «weiter ›».' })
               : [lab('Text (**fett**, - Aufzählung; «**Frage:**» und «**Vorschlag:**» am Absatzanfang werden hervorgehoben)', bta)],
             ['zeit', 'poll', 'diashow'].includes(f.k) ? null : el('div', { class: 'rgf' },
