@@ -1290,6 +1290,7 @@
           el('button', { class: 'ghost', onclick: () => { RG.d = clone(DEF.folien); RG.dirty = true; re(); } }, 'Vorschlag wiederherstellen'))),
       el('div', { class: 'rg' },
         el('div', { class: 'card rglist' }, D.map((x, i) => el('div', { class: 'rgrow' + (i === RG.sel ? ' sel' : '') + (x.aus ? ' aus' : '') + (sid(x, i) === liveSid ? ' live' : ''), 'data-sid': sid(x, i), onclick: () => { RG.sel = i; re(); } },
+          el('span', { class: 'rgn', title: x.aus ? 'ausgeblendet – ohne Nummer' : 'Nummer in der Präsentation', text: x.aus ? '–' : String(D.slice(0, i + 1).filter(y => !y.aus).length) }),
           el('span', { class: 'mono small', text: x.z || '' }), el('span', { class: 'rgt', text: folTitle(x, W, L) || '(ohne Titel)' }),
           sid(x, i) === liveSid ? el('span', { class: 'badge g', text: 'live' }) : null,
           el('button', { class: 'ghost', title: 'Auf dem Beamer zeigen', onclick: e => { e.stopPropagation(); show(i); } }, 'zeigen'))),
