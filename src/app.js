@@ -1255,6 +1255,38 @@
       page);
   }
 
+  // ---------- Teil G (vertraulich) als PDF (ab 0.8.6): nur Admin, eigene Druckseite, nie Teil des Gesamt-PDF ----------
+  async function viewDruckG() {
+    if (!S.me.admin) return viewStart();
+    shell('admin', el('h1', { text: 'Teil G (vertraulich) als PDF' }), el('div', { class: 'card', text: 'Wird geladen …' }));
+    let items; try { items = await API.admin.confidential(); } catch (e) { return err(e); }
+    const H = C.h, lbl = (list, id) => { const x = (list || []).find(y => y.id === id); return x ? x.t : (id || ''); }, has = v => String(v || '').trim();
+    const para = t => String(t || '').split(/\n+/).filter(x => x.trim()).map(x => el('p', { text: x }));
+    const stand = new Date().toLocaleString('de-CH', { timeZone: 'Europe/Zurich', dateStyle: 'long', timeStyle: 'short' });
+    const page = el('div', { class: 'druck' },
+      el('div', { class: 'drcover' }, el('img', { src: './img/logo-gbts.png', alt: '' }), el('div', {}, el('h1', { text: 'Debriefing GB26 – Teil G (vertraulich)' }),
+        el('p', { text: 'Stand ' + stand + ' · ' + items.length + ' Einträge' }),
+        el('p', { class: 'drwarn', text: 'Vertraulich – nur für Balthasar Wicki. Nicht weitergeben, nicht ablegen, wo andere Zugriff haben.' })), el('img', { src: './img/logo-gb26.png', alt: '' })),
+      el('section', { class: 'drsec' }, el('h2', { text: 'Übersicht' }),
+        items.length ? el('table', { class: 'grid drt' }, el('thead', {}, el('tr', {}, ['Name', H.bereitschaft_frage, H.rolle_frage, H.verf_frage, 'Stand'].map(h => el('th', { text: h })))),
+          el('tbody', {}, items.map(x => { const d = x.data || {}; return el('tr', {}, el('td', {}, el('b', { text: x.name })), el('td', { text: lbl(H.bereitschaft, d.bereitschaft) || '–' }), el('td', { text: d.rolle || '' }),
+            el('td', { text: [lbl(H.verf, d.verf), d.verf_text].filter(has).join(' – ') || '–' }), el('td', { text: x.updated ? dmy(x.updated) : '' })); }))) : el('p', { class: 'note', text: 'Keine Einträge.' })),
+      el('section', { class: 'drsec pb' }, el('h2', { text: 'Einträge je Person' }), items.map(x => { const d = x.data || {};
+        const q = (t, v) => has(v) ? [el('p', { class: 'drq', text: t }), para(v)] : null;
+        return el('div', { class: 'drans drg' }, el('h3', { text: x.name }),
+          el('p', {}, el('b', { text: H.bereitschaft_frage + ': ' }), lbl(H.bereitschaft, d.bereitschaft) || '–', el('b', { text: ' · ' + H.verf_frage + ': ' }), [lbl(H.verf, d.verf), d.verf_text].filter(has).join(' – ') || '–'),
+          q(H.rolle_frage, d.rolle), q(H.trainings_frage, d.trainings), q(H.voraus_frage, d.voraus), q(H.anliegen_frage, d.anliegen)); })),
+      el('p', { class: 'drfoot', text: 'Vertraulich – nur für Balthasar Wicki · Debriefing GB26, Teil G · Stand ' + stand }));
+    shell('admin',
+      el('div', { class: 'noprint' }, el('h1', { text: 'Teil G (vertraulich) als PDF' })),
+      el('div', { class: 'card stack noprint' },
+        el('p', { text: 'Alle vertraulichen Einträge auf einer Seite. «Drucken» öffnet den Druckdialog des Browsers; dort als Ziel «Als PDF speichern» wählen.' }),
+        el('div', { class: 'hinweis', text: 'Dieses PDF enthält persönliche Angaben, die nur für Dich bestimmt sind. Bitte nicht in den Projektordner oder an einen Ort legen, auf den andere Zugriff haben, und nicht am Beamer oder in einer Teams-Freigabe öffnen.' }),
+        el('div', { class: 'row' }, el('button', { onclick: () => { const t = document.title; document.title = 'GB26_Debriefing_Teil-G_vertraulich_' + new Date().toISOString().slice(0, 10); window.print(); setTimeout(() => { document.title = t; }, 800); } }, 'Drucken / als PDF speichern'),
+          el('a', { class: 'btn sec', href: '#admin' }, '‹ zurück zu Admin'))),
+      page);
+  }
+
   // ---------- Regie: Folien bearbeiten, während die Präsentation auf dem anderen Bildschirm läuft (Admin und Redaktion) ----------
   const RG = { sel: 0, d: null, dirty: false };
   async function viewRegie() {
@@ -1400,6 +1432,11 @@
       el('div', { class: 'card stack' }, el('h2', { text: 'Frist' }),
         el('div', { class: 'row' }, dl, el('button', { class: 'sec', onclick: async () => { try { await API.admin.setDeadline(new Date(dl.value).toISOString()); const m = await API.me(); S.deadline = m.deadline; S.open = m.open; msg('Frist geändert.'); renderAdmin(); } catch (e) { err(e); } } }, 'Frist speichern')),
         el('p', { class: 'note', text: 'Anonyme Einträge gibt die API erst nach der Frist heraus.' })),
+      el('div', { class: 'card stack' }, el('h2', { text: 'Ausdrucken (PDF)' }),
+        el('div', { class: 'row' },
+          el('a', { class: 'btn sec', href: '#druck' }, 'Gesamt-PDF (ohne Teil G)'),
+          el('a', { class: 'btn sec', href: '#druck-g' }, 'Teil G (vertraulich) als PDF')),
+        el('p', { class: 'note', text: 'Teil G steht nur hier und nur für den Admin zur Verfügung; im Gesamt-PDF ist er nie enthalten.' })),
       el('div', { class: 'card stack' }, el('h2', { text: 'Auswertung (JSON)' }),
         el('div', { class: 'row' },
           el('button', { class: 'sec', onclick: () => dump('gb26debrief_namentlich', API.admin.named) }, 'Teile mit Namen'),
@@ -1717,6 +1754,7 @@
     if (h === 'texte') return viewTexte();
     if (h === 'protokoll') return viewProtokoll();
     if (h === 'druck') return viewDruck();
+    if (h === 'druck-g') return viewDruckG();
     return viewStart();
   }
   async function boot() {

@@ -350,3 +350,6 @@ p.bfrage,p.bvor{max-width:60vw;box-sizing:border-box}
 .btm{flex:0 0 2em;text-align:center;font-weight:700;color:var(--muted)} .btp.g .btm{color:var(--ok-fg)} .btp.y .btm{color:#9a6700} .btp.r .btm{color:var(--bad-fg)} .btp.r b{text-decoration:line-through;font-weight:400;color:var(--muted)}
 /* ab 0.8.4: Foliennummer in der Regie-Liste */
 .rgrow{grid-template-columns:1.8em 3.2em 1fr auto auto} .rgn{text-align:right;font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums}
+/* ab 0.8.6: Teil G (vertraulich) als PDF, nur Admin */
+.drg{margin-bottom:16px} .drfoot{margin-top:18px;font-size:12px;color:var(--bad-fg);text-align:center;border-top:1px solid var(--border);padding-top:6px}
+@media print{.drg{break-inside:avoid}}
