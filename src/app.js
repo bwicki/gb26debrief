@@ -1140,7 +1140,8 @@
       else if (f.k === 'extern') body.push(el('p', { class: 'note', text: 'Noch kein Link hinterlegt – in der Regie bei dieser Folie eintragen. Der Beitrag läuft im Browser der Vortragenden.' }));
       mainEl.classList.toggle('pollqr', bigQr); mainEl.classList.toggle('diashow', f.k === 'diashow');
       const film = pol && (f.film === 'bilder' || f.filmurl) ? bfilm(f) : null;
-      stage.replaceChildren(...[film || (pol ? bpol() : null), f.k === 'diashow' ? null : el('h1', { text: folTitle(f, W, L) }), ...body].filter(Boolean));
+      const pic = f.img && f.k !== 'diashow' ? el('img', { class: 'bimg', src: f.img, alt: f.imgt || '' }) : null;   // eigenes Bild (z. B. Grafik) statt Polaroid
+      stage.replaceChildren(...[pic || film || (pol ? bpol() : null), f.k === 'diashow' ? null : el('h1', { text: folTitle(f, W, L) }), ...body].filter(Boolean));
       ctl.replaceChildren(...[
         el('a', { class: 'btn sec', href: '#regie' }, '‹ Regie'),
         el('button', { class: 'sec', title: 'Vollbild ein/aus (auch F11)', onclick: () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); } }, '⛶ Vollbild'),
@@ -1347,6 +1348,7 @@
               : ['zeit', 'park', 'ideen', 'team27'].includes(f.k) ? el('p', { class: 'note', text: 'Der Inhalt dieser Folie entsteht automatisch.' })
               : f.k === 'diashow' ? el('p', { class: 'note', text: 'Zeigt nur Bilder, ohne Titel und Text. Mit dem Teilen-Link einer Diashow aus diashow.wicki.aero (https://diashow.wicki.aero/s/…) im Feld «Link» läuft diese Diashow; das Passwort gibst Du einmal im Präsentationsfenster ein. Ohne Link läuft der Bilderfilm aus den GB26-Bildern der App. Solange die Diashow angeklickt ist, gehören die Pfeiltasten ihr – weiter mit dem Knopf «weiter ›».' })
               : [lab('Text (**fett**, - Aufzählung; «**Frage:**» und «**Vorschlag:**» am Absatzanfang werden hervorgehoben)', bta)],
+            ['zeit', 'poll', 'diashow'].includes(f.k) ? null : el('div', { class: 'rgf' }, lab('Eigenes Bild oder Grafik rechts (Adresse; ersetzt Polaroid und Film)', tx(f, 'img', ch, './img/….png oder https://…'))),
             ['zeit', 'poll', 'diashow'].includes(f.k) ? null : el('div', { class: 'rgf' },
               lab('Bild rechts auf der Folie', el('select', { onchange: e => { if (e.target.value) f.film = e.target.value; else { delete f.film; delete f.filmurl; } RG.dirty = true; re(); } },
                 [['', 'Polaroid (ein Bild)'], ['bilder', 'Film im angepinnten Rahmen']].map(o => el('option', { value: o[0], selected: (f.film || '') === o[0] ? true : null }, o[1])))),

@@ -353,3 +353,5 @@ p.bfrage,p.bvor{max-width:60vw;box-sizing:border-box}
 /* ab 0.8.6: Teil G (vertraulich) als PDF, nur Admin */
 .drg{margin-bottom:16px} .drfoot{margin-top:18px;font-size:12px;color:var(--bad-fg);text-align:center;border-top:1px solid var(--border);padding-top:6px}
 @media print{.drg{break-inside:avoid}}
+/* ab 0.8.7: eigenes Bild/Grafik rechts auf der Folie */
+.bimg{float:right;width:auto;max-width:48vw;max-height:55vh;object-fit:contain;margin:0 0 1vh 2.5vw;background:#fff;border:1px solid var(--border);border-radius:10px;padding:.6vw}
